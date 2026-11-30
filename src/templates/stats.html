@@ -91,6 +91,7 @@
     <div class="tile"><div class="num">{{ t.postponed_30 }}</div><div class="lbl">Due dates pushed back, last 30 days</div></div>
     <div class="tile"><div class="num">{{ t.postponed_overdue_30 }}</div><div class="lbl">…of those, after already overdue</div></div>
     <div class="tile"><div class="num">{{ t.total_done }}</div><div class="lbl">Completed all-time</div></div>
+    <div class="tile"><div class="num">{{ t.delegated }}</div><div class="lbl">Delegated, open{% if t.delegated_overdue %} ({{ t.delegated_overdue }} overdue){% endif %}</div></div>
   </div>
 
   <div class="section">

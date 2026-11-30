@@ -201,6 +201,9 @@
   .grp-select-all { width: 13px; height: 13px; cursor: pointer; vertical-align: middle; margin-right: 6px; accent-color: currentColor; }
 
   /* Done date badge */
+  .who-chip { display: inline-block; font-size: .85em; font-weight: 600; color: #af52de;
+              background: #af52de1f; border-radius: 4px; padding: 0 5px; margin: 0 1px; cursor: pointer; }
+  .who-chip:hover { background: #af52de38; }
   .done-date { display: inline-block; font-size: 11px; font-weight: 600; color: var(--success, #34c759);
                background: #34c75918; border-radius: 4px; padding: 1px 6px; margin-left: 8px; white-space: nowrap; }
 
@@ -582,7 +585,7 @@
         {% if task.complete %}checked{% endif %}></td>
     <td>
       <span class="ecell task-name-text{% if not task.description %} empty{% endif %}"
-            data-id="{{ task.id }}" data-field="description">{{ task.description or '—' }}</span>{% if task.complete and task.tags.get('#done') %}<span class="done-date">Done {{ task.tags.get('#done') }}</span>{% endif %}
+            data-id="{{ task.id }}" data-field="description">{{ task.description | who_html }}</span>{% if task.complete and task.tags.get('#done') %}<span class="done-date">Done {{ task.tags.get('#done') }}</span>{% endif %}
     </td>
     <td>
       <span class="ecell{% if not task.context %} empty{% endif %}"
@@ -660,7 +663,7 @@
       </div>
       <div class="card-main">
         <div class="card-title ecell task-name-text"
-             data-id="{{ task.id }}" data-field="description">{{ task.description or '—' }}</div>
+             data-id="{{ task.id }}" data-field="description">{{ task.description | who_html }}</div>
         <div class="card-meta">
           <span class="card-due ecell{% if not task.due %} empty{% endif %}"
                 data-id="{{ task.id }}" data-field="due">{{ task.due or '—' }}</span>
@@ -880,7 +883,8 @@ function searchText(el) {
   const id = el.dataset.id;
   const desc = el.querySelector('.ecell[data-field="description"]')?.textContent || '';
   const note = document.querySelector(`.note-textarea[data-id="${id}"]`)?.value || '';
-  return `${desc} ${el.dataset.ctx || ''} ${note}`.toLowerCase();
+  const who = whoOf(desc);
+  return `${desc} ${el.dataset.ctx || ''} ${note}${who ? ' @' + who : ''}`.toLowerCase();
 }
 
 function rowMatchesFilters(el) {
@@ -1131,6 +1135,7 @@ function createTaskRow(t) {
   const setCell = (field, val, disp) => {
     const s = tr.querySelector(`.ecell[data-field="${field}"]`);
     s.textContent = disp || '—';
+    if (field === 'description') renderWho(s);
     if (!val) s.classList.add('empty');
   };
   setCell('description', t.description, t.description);
@@ -1192,6 +1197,7 @@ function createTaskCard(t) {
       .forEach(el => el.dataset.id = id);
   const title = card.querySelector('.card-title');
   title.textContent = t.description || '—';
+  renderWho(title);
   if (!t.description) title.classList.add('empty');
   const dueEl = card.querySelector('.card-due');
   dueEl.textContent = t.due || '—';
@@ -1303,6 +1309,37 @@ const REPEAT_MAP = {
   'sunday':'sun','every sunday':'sun'
 };
 
+// ── Delegated tasks: "@Rory …" or "Rory: …" ─────────────────
+// Mirrors who_of()/who_html() in Python. The chip only wraps existing text, so
+// the cell's textContent (what inline editing reads) is unchanged.
+const WHO_AT = /(?<![\w@.])@([A-Za-z][\w-]*)/, WHO_PREFIX = /^([A-Z][A-Za-z-]*):\s/;
+function whoOf(text) {
+  const m = WHO_AT.exec(text || '') || WHO_PREFIX.exec(text || '');
+  return m ? m[1] : null;
+}
+function renderWho(el) {
+  const text = el.textContent;
+  let m = WHO_AT.exec(text), a, b;
+  if (m) { a = m.index; b = a + m[0].length; }
+  else if ((m = WHO_PREFIX.exec(text))) { a = 0; b = m[1].length + 1; }
+  else return;
+  const chip = document.createElement('span');
+  chip.className = 'who-chip'; chip.dataset.who = m[1];
+  chip.textContent = text.slice(a, b);
+  el.replaceChildren(text.slice(0, a), chip, text.slice(b));
+}
+// Capture phase so a chip click filters instead of opening the cell editor.
+document.addEventListener('click', e => {
+  const chip = e.target.closest?.('.who-chip');
+  if (!chip) return;
+  e.stopPropagation(); e.preventDefault();
+  const ft = document.getElementById('filter-text');
+  const q = '@' + chip.dataset.who.toLowerCase();
+  if (filters.text === q) { delete filters.text; ft.value = ''; }
+  else { filters.text = q; ft.value = q; }
+  applyFilters();
+}, true);
+
 function makeEditable(span) {
   const id    = span.dataset.id;
   const field = span.dataset.field;
@@ -1357,6 +1394,7 @@ function makeEditable(span) {
     let displayVal = val;
     if (field === 'priority' && val) displayVal = val.charAt(0).toUpperCase() + val.slice(1);
     span.textContent = displayVal || '—';
+    if (field === 'description') renderWho(span);
     span.classList.toggle('empty', !val);
     td.replaceChild(span, inp);
     // Update due date styling on card

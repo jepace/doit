@@ -1256,3 +1256,30 @@ class TestPostponeTracking:
         assert [(e["from"], e["to"], e["overdue"]) for e in h] == [(earlier, later, True)]
         r = authed_client.get("/stats")
         assert b"Most postponed" in r.data and b"1\xc3\x97" in r.data
+
+
+class TestDelegated:
+    def _add(self, c, text):
+        c.post("/tasks/add", content_type="application/json", data=json.dumps({"text": text}))
+
+    def test_chip_rendered_and_text_preserved(self, authed_client):
+        self._add(authed_client, "Rory: Get <b>flu</b> shot")
+        html = authed_client.get("/").data.decode()
+        assert '<span class="who-chip" data-who="Rory">Rory:</span> Get &lt;b&gt;flu&lt;/b&gt; shot' in html
+
+    def test_api_who_field_and_filter(self, authed_client):
+        import user_store as us, task_api
+        self._add(authed_client, "@Rory Get flu shot")
+        uid = us.UserStore.get_by_email(TEST_EMAIL)["id"]
+        r = task_api.list_tasks(uid, who="rory")
+        assert [t["who"] for t in r["tasks"]] == ["Rory"]
+        assert all(t["who"] is None for t in task_api.list_tasks(uid, who="me")["tasks"])
+
+    def test_stats_excludes_delegated(self, authed_client):
+        before = authed_client.get("/stats").data.decode()
+        self._add(authed_client, "@Rory Get flu shot #due:2000-01-01")
+        after = authed_client.get("/stats").data.decode()
+        import re
+        num = lambda h, lbl: re.search(r'<div class="num">(\d+)</div><div class="lbl">' + lbl, h).group(1)
+        assert num(before, "Overdue") == num(after, "Overdue")
+        assert num(after, "Delegated, open") == "1"

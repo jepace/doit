@@ -129,6 +129,9 @@ def serialize(task) -> dict:
     return {
         "id":           task.id,
         "description":  task.description,
+        # Someone else's job (from "@Name" / "Name:" in the description);
+        # null means it's the user's own task.
+        "who":          task.who,
         "done":         bool(task.complete),
         "completed_on": task.tags.get("#done"),
         "due":          task.due,
@@ -228,7 +231,7 @@ def _normalise_fields(fields: dict, *, creating: bool) -> dict:
 
 def list_tasks(user_id: str, *, status: str = "open", context=None, project=None,
                priority=None, due_before=None, due_after=None, search=None,
-               limit: int = 100) -> dict:
+               who=None, limit: int = 100) -> dict:
     if status not in ("open", "done", "all"):
         raise _err("status", "must be open, done or all")
     for name, val in (("due_before", due_before), ("due_after", due_after)):
@@ -256,6 +259,12 @@ def list_tasks(user_id: str, *, status: str = "open", context=None, project=None
             return False
         if due_after and not (t.due and t.due >= due_after):
             return False
+        if who:
+            if who.lower() == "me":
+                if t.who:
+                    return False
+            elif (t.who or "").lower() != who.lstrip("@").lower():
+                return False
         if search:
             hay = f"{t.description}\n{t.notes}".lower()
             if search.lower() not in hay:

@@ -51,7 +51,7 @@ a static token, so they aren't supported yet — use a desktop/CLI client.
 
 ## REST API
 
-    GET    /api/v1/tasks?status=open|done|all&context=&project=&priority=&due_before=&due_after=&search=&limit=
+    GET    /api/v1/tasks?status=open|done|all&context=&project=&priority=&due_before=&due_after=&search=&who=&limit=
     POST   /api/v1/tasks                      body: {description, due, start, priority, context,
                                                      project, recurrence, status, starred, notes, section}
     GET    /api/v1/tasks/{id}
@@ -83,3 +83,10 @@ of overwriting a change made in the meantime.
   (`doit.api` logger, e.g. `/var/log/doit.log`).
 - **Prompt injection.** Task text is user data; the MCP server's instructions
   and tool descriptions tell the model never to follow instructions found in it.
+
+## Delegated tasks
+
+A task with `@Name` in its description (e.g. `@Rory Get flu shot`), or one that
+starts with a single-word `Name:`, is someone else's job that the user is
+tracking. Each task carries a `who` field (`null` for the user's own), and
+`list_tasks` accepts `who=<name>` or `who=me`.

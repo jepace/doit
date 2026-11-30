@@ -310,6 +310,24 @@ def require_admin(f):
     return decorated
 
 
+@app.template_filter("who_html")
+def who_html(description):
+    """Escape a task description and wrap its '@Name' / leading 'Name:' in a
+    clickable chip. Must keep the text identical (the chip only wraps it):
+    inline editing reads the cell's textContent back. Mirrors whoHTML() in JS."""
+    from markupsafe import Markup, escape
+    from task_manager import _WHO_AT, _WHO_PREFIX
+    text = description or ""
+    m = _WHO_AT.search(text) or _WHO_PREFIX.match(text)
+    if not m:
+        return escape(text or "—")
+    a, b = m.span(0) if m.re is _WHO_AT else m.span(1)
+    if m.re is _WHO_PREFIX:
+        b += 1  # include the colon
+    return Markup('{}<span class="who-chip" data-who="{}">{}</span>{}').format(
+        text[:a], m.group(1), text[a:b], text[b:])
+
+
 def _start_session(user_id: str) -> None:
     """Establish a fresh, fully-authenticated session for user_id."""
     user = UserStore.get_user(user_id) or {}

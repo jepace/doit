@@ -486,3 +486,18 @@ class TestRecurrenceBadDue:
         next_task = task.get_next_recurrence()
         assert next_task is not None
         assert next_task.due == (date.today() + timedelta(days=1)).isoformat()
+
+
+class TestWho:
+    @pytest.mark.parametrize("desc,who", [
+        ("@Rory Get flu shot", "Rory"),
+        ("Remind @rory about the flu shot", "rory"),
+        ("Rory: Get flu shot", "Rory"),
+        ("Vista Lucia: Send deposit", None),     # two words — not a name prefix
+        ("email bob@example.com the form", None),  # email, not a mention
+        ("Buy milk", None),
+        ("", None),
+    ])
+    def test_who_of(self, desc, who):
+        from task_manager import who_of
+        assert who_of(desc) == who

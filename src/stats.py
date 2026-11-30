@@ -7,6 +7,8 @@ archive.md) so they're easy to test and never touch the filesystem.
 from collections import Counter
 from datetime import date, timedelta
 
+from task_manager import who_of
+
 WEEKS = 26
 DOW = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -19,6 +21,12 @@ def _d(s):
 
 
 def compute_stats(active: list, archived: list, today: date, history: list = ()) -> dict:
+    # Delegated tasks ("@Rory ..." / "Rory: ...") are someone else's job; keep
+    # them out of the user's own numbers and report them separately.
+    delegated_open = [t for t in active if not t.complete and t.who]
+    active   = [t for t in active if not t.who]
+    archived = [t for t in archived if not t.who]
+    history  = [e for e in history if not who_of(e.get("description"))]
     open_tasks = [t for t in active if not t.complete]
     done = [(t, _d(t.tags.get("#done"))) for t in archived if t.complete]
     done = [(t, d) for t, d in done if d and d <= today]
@@ -47,6 +55,8 @@ def compute_stats(active: list, archived: list, today: date, history: list = ())
         "on_time_pct":   on_time_pct,
         "on_time_n":     len(recent_due),
         "total_done":    len(done_dates),
+        "delegated":     len(delegated_open),
+        "delegated_overdue": sum(1 for t in delegated_open if _d(t.due) and _d(t.due) < today),
     }
 
     # ── Completions per week (last WEEKS weeks, oldest first) ─────
