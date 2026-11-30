@@ -525,16 +525,15 @@ def write_tasks(tasks, tasks_file: Path, extra_lines: list | None = None,
 HISTORY_NAME = "history.jsonl"
 
 # Whose job a task is, when it's someone else's: '@Name' anywhere in the
-# description (not inside an email address), or a leading 'Name: '.
-# Mirrored by whoOf() in tasks_view.html.
+# description (not inside an email address). A leading 'Foo:' is NOT a person —
+# it's commonly a category ('Tech:', 'Health:'). Mirrored by whoOf() in JS.
 _WHO_AT     = re.compile(r'(?<![\w@.])@([A-Za-z][\w-]*)')
-_WHO_PREFIX = re.compile(r'^([A-Z][A-Za-z-]*):\s')
 
 
 def who_of(description):
     if not description:
         return None
-    m = _WHO_AT.search(description) or _WHO_PREFIX.match(description)
+    m = _WHO_AT.search(description)
     return m.group(1) if m else None
 
 

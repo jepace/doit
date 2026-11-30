@@ -1309,20 +1309,19 @@ const REPEAT_MAP = {
   'sunday':'sun','every sunday':'sun'
 };
 
-// ── Delegated tasks: "@Rory …" or "Rory: …" ─────────────────
+// ── Delegated tasks: "@Rory …" ──────────────────────────────
 // Mirrors who_of()/who_html() in Python. The chip only wraps existing text, so
 // the cell's textContent (what inline editing reads) is unchanged.
-const WHO_AT = /(?<![\w@.])@([A-Za-z][\w-]*)/, WHO_PREFIX = /^([A-Z][A-Za-z-]*):\s/;
+const WHO_AT = /(?<![\w@.])@([A-Za-z][\w-]*)/;
 function whoOf(text) {
-  const m = WHO_AT.exec(text || '') || WHO_PREFIX.exec(text || '');
+  const m = WHO_AT.exec(text || '');
   return m ? m[1] : null;
 }
 function renderWho(el) {
   const text = el.textContent;
-  let m = WHO_AT.exec(text), a, b;
-  if (m) { a = m.index; b = a + m[0].length; }
-  else if ((m = WHO_PREFIX.exec(text))) { a = 0; b = m[1].length + 1; }
-  else return;
+  const m = WHO_AT.exec(text);
+  if (!m) return;
+  const a = m.index, b = a + m[0].length;
   const chip = document.createElement('span');
   chip.className = 'who-chip'; chip.dataset.who = m[1];
   chip.textContent = text.slice(a, b);

@@ -1263,9 +1263,11 @@ class TestDelegated:
         c.post("/tasks/add", content_type="application/json", data=json.dumps({"text": text}))
 
     def test_chip_rendered_and_text_preserved(self, authed_client):
-        self._add(authed_client, "Rory: Get <b>flu</b> shot")
+        self._add(authed_client, "@Rory Get <b>flu</b> shot")
+        self._add(authed_client, "Tech: Sync devices")
         html = authed_client.get("/").data.decode()
-        assert '<span class="who-chip" data-who="Rory">Rory:</span> Get &lt;b&gt;flu&lt;/b&gt; shot' in html
+        assert '<span class="who-chip" data-who="Rory">@Rory</span> Get &lt;b&gt;flu&lt;/b&gt; shot' in html
+        assert 'data-who="Tech"' not in html
 
     def test_api_who_field_and_filter(self, authed_client):
         import user_store as us, task_api

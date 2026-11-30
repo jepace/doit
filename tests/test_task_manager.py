@@ -492,7 +492,8 @@ class TestWho:
     @pytest.mark.parametrize("desc,who", [
         ("@Rory Get flu shot", "Rory"),
         ("Remind @rory about the flu shot", "rory"),
-        ("Rory: Get flu shot", "Rory"),
+        ("Rory: Get flu shot", None),          # leading 'Foo:' is a category
+        ("Tech: Sync devices", None),
         ("Vista Lucia: Send deposit", None),     # two words — not a name prefix
         ("email bob@example.com the form", None),  # email, not a mention
         ("Buy milk", None),

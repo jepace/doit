@@ -48,7 +48,7 @@ python3 src/tasks.py --file data/<uuid>/tasks.md  # CLI filter by path
 
 Tags: `#p:top/high/medium/low`, `#due:YYYY-MM-DD`, `#ctx:context`, `#proj:project`, `#rep:1d/1w/2w/1m/1y` (or a weekday: `#rep:fri`, `#rep:mon,wed,fri` — advances to the next listed weekday after completion), `#start:YYYY-MM-DD`, `#s:waiting/blocked/in-progress/someday`, `#star`, `#done:YYYY-MM-DD`
 
-**Delegated tasks:** `@Name` anywhere in the description (or a leading single-word `Name: `) marks a task as someone else's job — `Task.who` / `who_of()`, mirrored by `whoOf()` in tasks_view.html. Shown as a clickable chip, exposed as `who` in the API (`list_tasks(who=...)`, `who=me` for the user's own), and excluded from the user's own numbers on /stats.
+**Delegated tasks:** `@Name` anywhere in the description marks a task as someone else's job — `Task.who` / `who_of()`, mirrored by `whoOf()` in tasks_view.html. Shown as a clickable chip, exposed as `who` in the API (`list_tasks(who=...)`, `who=me` for the user's own), and excluded from the user's own numbers on /stats.
 
 `#s` is a workflow status for tasks that aren't simply open/done — use it for GTD-style states like `waiting` (blocked on someone else), `blocked`, `in-progress`, or `someday` (maybe/later).
 

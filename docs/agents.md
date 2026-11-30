@@ -86,7 +86,6 @@ of overwriting a change made in the meantime.
 
 ## Delegated tasks
 
-A task with `@Name` in its description (e.g. `@Rory Get flu shot`), or one that
-starts with a single-word `Name:`, is someone else's job that the user is
+A task with `@Name` in its description (e.g. `@Rory Get flu shot`), is someone else's job that the user is
 tracking. Each task carries a `who` field (`null` for the user's own), and
 `list_tasks` accepts `who=<name>` or `who=me`.
