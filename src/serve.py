@@ -934,7 +934,10 @@ def tasks_update():
         elif field == "status":
             task.set_status(value if value else None)
         elif field == "notes":
-            task.set_notes(value)
+            # Same uniform indent as the API, so what's typed is exactly what
+            # comes back (nested indentation included).
+            from task_api import _to_storage_notes
+            task.set_notes(_to_storage_notes(value))
         elif field == "complete":
             if value == "true":
                 task.complete_task()

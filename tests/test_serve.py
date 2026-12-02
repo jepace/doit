@@ -1285,3 +1285,13 @@ class TestDelegated:
         num = lambda h, lbl: re.search(r'<div class="num">(\d+)</div><div class="lbl">' + lbl, h).group(1)
         assert num(before, "Overdue") == num(after, "Overdue")
         assert num(after, "Delegated, open") == "1"
+
+
+class TestNotesDisplay:
+    def test_ui_saved_notes_round_trip_without_stray_indent(self, authed_client):
+        tid = _task_id(authed_client, 0)
+        notes = "Line one\nLine two\n  nested\n\nAfter blank"
+        authed_client.post("/tasks/update", content_type="application/json",
+                           data=json.dumps({"task_id": tid, "field": "notes", "value": notes}))
+        html = authed_client.get("/").data.decode()
+        assert ">Line one\nLine two\n  nested\n\nAfter blank</textarea>" in html

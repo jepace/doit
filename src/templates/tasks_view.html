@@ -147,6 +147,18 @@
                    background: var(--bg); color: var(--text); resize: vertical;
                    font-family: inherit; box-sizing: border-box; outline: none; }
   .note-actions { display: flex; gap: 6px; margin-top: 6px; }
+  /* Read view: rendered note with clickable links; click Edit for the box. */
+  .note-view { font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere;
+               background: var(--bg); color: var(--text); border: 1px solid var(--border);
+               border-left: 3px solid var(--accent); border-radius: 6px; padding: 10px 12px;
+               max-height: 360px; overflow-y: auto; cursor: text; }
+  .note-view a { color: var(--accent); text-decoration: none; border-bottom: 1px solid currentColor; }
+  .note-view a:hover { opacity: .8; }
+  .note-box .note-view, .note-box .note-view-actions { display: none; }
+  .note-box.viewing .note-view { display: block; }
+  .note-box.viewing .note-view-actions { display: flex; }
+  .note-box.viewing .note-textarea, .note-box.viewing .note-edit-actions { display: none; }
+  .note-view-actions button:first-child { background: var(--accent) !important; }
   .note-actions button { flex: 1; padding: 4px; font-size: 11px;
                          border: 1px solid var(--border); border-radius: 5px;
                          background: var(--bg3); color: var(--text); cursor: pointer; }
@@ -1436,19 +1448,82 @@ function wireNoteBtn(btn) {
     if (!id) return;
     // Toggle table note row
     const tnr = document.querySelector(`.tasks-table .note-row[data-id="${id}"]`);
-    if (tnr) {
-      tnr.classList.toggle('open');
-      if (tnr.classList.contains('open')) tnr.querySelector('.note-textarea')?.focus();
-    }
-    // Toggle card note row
     const cnr = document.querySelector(`.card-note-row[data-id="${id}"]`);
-    if (cnr) {
-      cnr.classList.toggle('open');
-      if (cnr.classList.contains('open')) cnr.querySelector('.note-textarea')?.focus();
-    }
+    const opening = !(tnr || cnr)?.classList.contains('open');
+    if (opening) showNote(id);
+    [tnr, cnr].forEach(r => {
+      if (!r) return;
+      r.classList.toggle('open', opening);
+      const ta = r.querySelector('.note-textarea');
+      if (opening && r.offsetParent && !ta.parentElement.classList.contains('viewing')) ta.focus();
+    });
   });
 }
 document.querySelectorAll('.note-btn, .card-note-btn').forEach(wireNoteBtn);
+
+// ── Note read view ──────────────────────────────────────────
+// Notes are shown read-only with clickable links; Edit swaps in the textarea.
+// SAFETY: the note is never parsed as HTML. Text goes in via text nodes and
+// links are <a> elements built by hand, only for http(s) URLs matched below,
+// so markup or javascript: URLs in a note stay inert text.
+const NOTE_URL = /\bhttps?:\/\/[^\s<>"'`]+/g;
+function shortUrl(u) {
+  const t = u.replace(/^https?:\/\/(www\.)?/, '');
+  return t.length > 60 ? t.slice(0, 57) + '…' : t;
+}
+function renderNoteView(view, text) {
+  const out = [];
+  let last = 0;
+  for (const m of text.matchAll(NOTE_URL)) {
+    let url = m[0].replace(/[).,;:!?\]]+$/, '');   // trailing punctuation isn't part of it
+    out.push(document.createTextNode(text.slice(last, m.index)));
+    const a = document.createElement('a');
+    a.href = url; a.textContent = shortUrl(url); a.title = url;
+    a.target = '_blank'; a.rel = 'noopener noreferrer nofollow';
+    out.push(a);
+    last = m.index + url.length;
+  }
+  out.push(document.createTextNode(text.slice(last)));
+  view.replaceChildren(...out);
+}
+function initNoteBox(ta) {
+  const box = ta.parentElement;
+  if (box.classList.contains('note-box')) return;
+  box.classList.add('note-box');
+  const id = ta.dataset.id;
+  ta.nextElementSibling?.classList.add('note-edit-actions');
+  const view = document.createElement('div');
+  view.className = 'note-view';
+  view.addEventListener('click', e => { if (!e.target.closest('a')) editNote(id); });
+  const acts = document.createElement('div');
+  acts.className = 'note-actions note-view-actions';
+  const editB = document.createElement('button'); editB.textContent = 'Edit';
+  const closeB = document.createElement('button'); closeB.textContent = 'Close';
+  editB.addEventListener('click', () => editNote(id));
+  closeB.addEventListener('click', () => closeNote(id));
+  acts.append(editB, closeB);
+  box.insertBefore(view, ta);
+  box.append(acts);
+}
+// Called when a note opens: saved text → read view; empty → straight to editing.
+function showNote(id) {
+  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => {
+    initNoteBox(ta);
+    const box = ta.parentElement, text = ta.defaultValue;
+    if (text.trim()) {
+      renderNoteView(box.querySelector('.note-view'), text);
+      box.classList.add('viewing');
+    } else {
+      box.classList.remove('viewing');
+    }
+  });
+}
+function editNote(id) {
+  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => {
+    ta.parentElement.classList.remove('viewing');
+    if (ta.offsetParent) ta.focus();
+  });
+}
 
 // Firefox (and others, on back/forward) refill form fields after a reload by
 // their position on the page, not by which task they belong to. The task order
@@ -1465,6 +1540,8 @@ resetNoteBoxes();
 window.addEventListener('pageshow', e => { if (e.persisted) resetNoteBoxes(); });
 
 function closeNote(id) {
+  // Discard unsaved edits so reopening shows what's actually saved.
+  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => { ta.value = ta.defaultValue; });
   const tnr = document.querySelector(`.tasks-table .note-row[data-id="${id}"]`);
   if (tnr) tnr.classList.remove('open');
   const cnr = document.querySelector(`.card-note-row[data-id="${id}"]`);

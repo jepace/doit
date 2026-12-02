@@ -4,6 +4,7 @@ Task manager for wiki/tasks.md. Parses, filters, and updates tasks.
 """
 
 import calendar
+import textwrap
 import hashlib
 import os
 import re
@@ -132,7 +133,10 @@ class Task:
     def start(self):      return self.tags.get('#start')
 
     @property
-    def notes(self):      return self.raw_notes.strip()
+    def notes(self):
+        # Dedent: stored note lines carry a structural indent. Stripping only
+        # the outer whitespace left every line but the first indented.
+        return textwrap.dedent(self.raw_notes).strip('\n').rstrip()
 
     # ── Setters — keys WITHOUT colon ─────────────────────────
     def _set(self, key, val):
