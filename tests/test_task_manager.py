@@ -502,3 +502,25 @@ class TestWho:
     def test_who_of(self, desc, who):
         from task_manager import who_of
         assert who_of(desc) == who
+
+
+class TestNotesBlankLines:
+    def test_blank_line_in_notes_survives_round_trip(self, tmp_path):
+        from task_manager import read_tasks, write_tasks
+        f = tmp_path / "tasks.md"
+        f.write_text("# Tasks\n\n## Inbox\n\n- [ ] A #id:aa0001\n- [ ] B #id:aa0002\n")
+        tasks = read_tasks(f)
+        tasks[0].set_notes("First para\n\nSecond para\n\n\nThird")
+        write_tasks(tasks, f)
+        t = read_tasks(f)
+        assert [x.id for x in t] == ["aa0001", "aa0002"]
+        import textwrap
+        assert textwrap.dedent(t[0].raw_notes).strip("\n").split("\n") == ["First para", "", "Second para", "", "", "Third"]
+        assert t[1].notes == ""
+
+    def test_blank_line_before_next_task_not_absorbed(self, tmp_path):
+        from task_manager import read_tasks
+        f = tmp_path / "tasks.md"
+        f.write_text("# Tasks\n\n## Inbox\n\n- [ ] A #id:aa0001\n  note\n\n- [ ] B #id:aa0002\n\n## Work\n\n  stray\n")
+        t = read_tasks(f)
+        assert t[0].notes == "note" and t[1].notes == ""

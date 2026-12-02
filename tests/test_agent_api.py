@@ -422,3 +422,12 @@ class TestSettingsUi:
     def test_create_requires_a_scope(self, authed_client):
         r = self._post(authed_client, action="agent_token_create", token_name="none")
         assert b"at least one permission" in r.data
+
+
+def test_notes_with_blank_lines_round_trip_via_api(client):
+    import user_store as us, task_api
+    from conftest import TEST_EMAIL
+    uid = us.UserStore.get_by_email(TEST_EMAIL)["id"]
+    notes = "Section one\n- item\n\nSection two\n  nested\n\nEnd"
+    t = task_api.add_task(uid, {"description": "With paragraphs", "notes": notes})
+    assert task_api.get_task(uid, t["id"])["notes"] == notes

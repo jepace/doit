@@ -281,9 +281,24 @@ def read_tasks(tasks_file: Path):
                 # indented checkboxes (subtasks) are preserved as note content.
                 if re.match(r'^##', nxt) or re.match(r'^- \[[x ]\]', nxt):
                     break
-                if nxt and (nxt[0] in ' \t' or not nxt.strip()):
+                if nxt and nxt[0] in ' \t' and nxt.strip():
                     notes_lines.append(nxt)
                     i += 1
+                elif not nxt.strip():
+                    # A blank line is part of the notes only if more indented
+                    # note text follows it — notes may contain paragraph
+                    # breaks, and the writer emits those as empty lines.
+                    # Ending the notes at the first blank line used to drop
+                    # everything after it on the next save.
+                    j = i
+                    while j < len(lines) and not lines[j].strip():
+                        j += 1
+                    if j < len(lines) and lines[j][:1] in (' ', '\t') \
+                            and not re.match(r'^##', lines[j]):
+                        notes_lines.extend(lines[i:j])
+                        i = j
+                    else:
+                        break
                 else:
                     break
 
@@ -354,9 +369,10 @@ def insert_task_line(tasks_file: Path, text: str, section: str = "Inbox",
         tasks_file.write_text("# Tasks\n\n## Inbox\n\n", encoding="utf-8")
     content = tasks_file.read_text(encoding="utf-8")
     block = [f"- [ ] {text} #id:{new_id}"]
-    for nl in (notes or "").split("\n"):
-        if nl.strip():
-            block.append(nl if nl[:1] in (" ", "\t") else "  " + nl)
+    # Keep interior blank lines (paragraph breaks) — read_tasks() now treats
+    # them as part of the notes — but not leading/trailing ones.
+    for nl in (notes or "").strip("\n").split("\n") if (notes or "").strip() else []:
+        block.append("" if not nl.strip() else nl if nl[:1] in (" ", "\t") else "  " + nl)
     new_lines = "\n".join(block)
     section_header = f"## {section}"
     m = re.search(rf"^{re.escape(section_header)}[ \t]*$", content, re.MULTILINE)
