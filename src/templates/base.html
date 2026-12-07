@@ -73,8 +73,10 @@
       display: inline-block;
     }
     .top-menu-btn {
-      background: none;
-      border: none;
+      /* Solid backing: the button is position:fixed and floats over the list
+         as you scroll, where a transparent one blended into the rows. */
+      background: var(--bg);
+      border: 1px solid var(--border);
       cursor: pointer;
       color: var(--text2);
       padding: 6px;

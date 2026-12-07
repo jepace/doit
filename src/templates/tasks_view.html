@@ -183,6 +183,12 @@
   .group-header-row.grp-overdue td {
     background: #ff3b3015 !important; color: var(--danger); border-top-color: var(--danger);
   }
+  :root { --grp-done-ink: #248a3d; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --grp-done-ink: #30d158; } }
+  :root[data-theme="dark"] { --grp-done-ink: #30d158; }
+  .group-header-row.grp-done td {
+    background: #34c75915 !important; color: var(--grp-done-ink); border-top-color: #34c759;
+  }
   .group-header-row.grp-today td {
     background: #ff950015 !important; color: #ff9500; border-top-color: #ff9500;
   }
@@ -261,9 +267,18 @@
     .add-form { display: none; }
     .tasks-table { display: none; }
     .toolbar { padding: 0 14px; margin-bottom: 6px; }
+    /* Phone filter bar: search on its own row, the three dropdowns evenly
+       across the next one. As a single wrapping flex row the search box ate
+       the width and squashed two dropdowns to unreadable "Al" stubs. */
+    .toolbar { align-items: flex-start; }
+    .filter-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .filter-bar .filter-text { grid-column: 1 / -1; order: -1; min-width: 0; font-size: 16px; padding: 7px 10px; }
+    .filter-bar select { font-size: 14px; padding: 6px 8px; }
+    .filter-bar .show-completed { order: 1; grid-column: 1 / 3; padding: 2px 0; }
+    .filter-bar .filter-clear, .filter-bar .filter-count { order: 2; }
 
     /* Card list */
-    .task-cards-list { display: block; }
+    .task-cards-list { display: block; padding-bottom: 88px; }  /* room to scroll the last card clear of the + button */
 
     /* Group header */
     .card-group-hdr {
@@ -287,6 +302,7 @@
     .card-group-hdr.grp-pri-medium { color: #0a84ff; background: #0a84ff10; border-top-color: #0a84ff; }
     .card-group-hdr.grp-pri-low,
     .card-group-hdr.grp-pri-none   { color: var(--text2); background: var(--bg3); border-top-color: var(--border); }
+    .card-group-hdr.grp-done       { color: var(--grp-done-ink); background: #34c75912; border-top-color: #34c759; }
     .card-group-hdr.grp-ctx        { color: #32ade6; background: #32ade610; border-top-color: #32ade6; }
     .card-group-hdr.grp-ctx-none   { color: var(--text2); background: var(--bg3); border-top-color: var(--border); }
     .card-group-count { font-size: 11px; font-weight: 600; opacity: .7; }
@@ -298,6 +314,9 @@
     }
     .card-inner {
       display: flex; align-items: center; gap: 12px;
+      /* Every card reserves the priority stripe's width so checkboxes line up
+         whether or not a priority (and so a coloured stripe) is set. */
+      border-left: 3px solid transparent;
       padding: 10px 14px;
       background: var(--bg);
       position: relative; z-index: 1;
@@ -1114,7 +1133,13 @@ async function applyCompletion(id, animate) {
       finalize();
     }
   } else {
-    // Show-completed is on: keep the completed row/card visible, just restyle.
+    // Show-completed is on: the task stays visible but moves down into the
+    // "Completed" section (newest first), anchored so the list doesn't jump.
+    // Cards are re-sorted by finalize()'s buildCardGroups().
+    if (row && tnr) withScrollAnchor('.tasks-table tbody .task-row', id, () => {
+      row.remove(); tnr.remove();
+      insertRowSorted(row, tnr);
+    });
     finalize();
   }
 }
@@ -1788,10 +1813,6 @@ function dateGroup(due) {
   return {cls:'grp-future', label};
 }
 
-function removeGroupHeaders() {
-  document.querySelectorAll('.group-header-row').forEach(r => r.remove());
-}
-
 // Module-level header factory (used by both sortTable and syncTableGroups).
 // Stores the label in data-grplabel so headers can be diffed/matched, and
 // wires its select-all checkbox on creation.
@@ -1830,6 +1851,9 @@ document.querySelectorAll('.group-header-row .grp-select-all').forEach(wireGrpSe
 // The group a row belongs to under the current sort, or null if this sort
 // isn't grouped. Mirrors the grouping in sortTable().
 function groupForRow(row) {
+  // Completed tasks (shown via "Show completed") always form their own group
+  // at the bottom, whatever the sort — see compareRows().
+  if (row.classList.contains('completed')) return {label: 'Completed', cls: 'grp-done'};
   if (sortCol === 'due' && sortDir === 'asc') {
     return dateGroup(rawFieldText(row, 'due') || '—');
   }
@@ -1850,6 +1874,16 @@ function groupForRow(row) {
 
 // Comparator identical to sortTable()'s, for finding an insertion point.
 function compareRows(a, b) {
+  // Open tasks first; completed ones after, most recently done first. Sorting
+  // completed tasks in by due date used to bury the open list under months of
+  // history whenever "Show completed" was on.
+  const ac = a.classList.contains('completed'), bc = b.classList.contains('completed');
+  if (ac !== bc) return ac ? 1 : -1;
+  if (ac) {
+    const ad = a.dataset.done || '', bd = b.dataset.done || '';
+    if (ad !== bd) return ad < bd ? 1 : -1;
+    return colVal(a,'description').localeCompare(colVal(b,'description'));
+  }
   const av = colVal(a, sortCol), bv = colVal(b, sortCol);
   if (av < bv) return sortDir === 'asc' ? -1 : 1;
   if (av > bv) return sortDir === 'asc' ?  1 : -1;
@@ -1873,15 +1907,15 @@ function compareRows(a, b) {
 function syncTableGroups() {
   const tbody = document.querySelector('.tasks-table tbody');
   if (!tbody) return;
-  const grouped = (sortCol === 'due' && sortDir === 'asc') || sortCol === 'priority' || sortCol === 'context';
-  if (!grouped) { removeGroupHeaders(); recolorRows(); return; }
+  // Ungrouped sorts still get the "Completed" header (groupForRow returns
+  // null for their open rows), so no early exit here.
 
   // Which headers are needed, and before which row, in document order.
   const needed = [];
   let lastLabel = null;
   for (const row of tbody.querySelectorAll('.task-row')) {
     if (row.classList.contains('filtered-out') || row.style.display === 'none') continue;
-    if (sortCol === 'due' && sortDir === 'asc' && row.classList.contains('completed')) continue;
+    if (row.classList.contains('completed') && !showDoneCb.checked) continue;
     const g = groupForRow(row);
     if (!g) continue;
     if (g.label !== lastLabel) { needed.push({label: g.label, cls: g.cls, beforeRow: row}); lastLabel = g.label; }
@@ -2017,11 +2051,7 @@ function buildCardGroups(skipReorder) {
 
   // Mirrors syncTableGroups()'s "grouped" check — description/start sorts
   // (and due-desc) aren't grouped on desktop either, so don't group here.
-  const grouped = (sortCol === 'due' && sortDir === 'asc') || sortCol === 'priority' || sortCol === 'context';
-  if (!grouped) {
-    document.querySelectorAll('.card-group-hdr').forEach(h => h.remove());
-    return;
-  }
+  // Ungrouped sorts still get the "Completed" header — see syncTableGroups().
 
   // Compute what headers are needed and where, without touching the DOM yet
   const needed = []; // [{label, cls, beforeCard}]
@@ -2029,7 +2059,6 @@ function buildCardGroups(skipReorder) {
   const groupCounts = {};
 
   [...cardList.querySelectorAll('.task-card')].forEach(card => {
-    if (card.dataset.complete === 'true') return;
     if (card.classList.contains('completed') && !showDoneCb.checked) return;
     if (card.classList.contains('filtered-out')) return;
     if (card.style.display === 'none') return;
