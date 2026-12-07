@@ -256,7 +256,9 @@ _FIELDS = {
                                   "date), or weekdays like mon,wed,fri."},
     "status":     {"type": ["string", "null"], "enum": [*task_api.STATUSES, None]},
     "starred":    {"type": "boolean"},
-    "notes":      {"type": ["string", "null"], "description": "Free-form, may be multi-line."},
+    "notes":      {"type": ["string", "null"], "description": "Free-form text. Multiple lines, blank lines between "
+                                  "paragraphs, indentation and URLs are all kept exactly as "
+                                  "sent. Use null to clear."},
     "who":        {"type": ["string", "null"],
                    "description": "Delegate the task: the first name of the person whose job "
                                   "it is (e.g. 'Rory'). The user is then only tracking it. "
