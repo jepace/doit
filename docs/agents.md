@@ -89,3 +89,8 @@ of overwriting a change made in the meantime.
 A task with `@Name` in its description (e.g. `@Rory Get flu shot`), is someone else's job that the user is
 tracking. Each task carries a `who` field (`null` for the user's own), and
 `list_tasks` accepts `who=<name>` or `who=me`.
+
+To delegate, pass `"who": "Rory"` to `add_task` / `update_task` (REST: `POST` /
+`PATCH` body) — doit writes the `@Rory` into the description for you.
+`"who": null` (or `"me"`) removes it. A leading `Foo:` in a description is a
+category label, not a person.

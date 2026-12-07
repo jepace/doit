@@ -431,3 +431,29 @@ def test_notes_with_blank_lines_round_trip_via_api(client):
     notes = "Section one\n- item\n\nSection two\n  nested\n\nEnd"
     t = task_api.add_task(uid, {"description": "With paragraphs", "notes": notes})
     assert task_api.get_task(uid, t["id"])["notes"] == notes
+
+
+def test_who_field_delegates_via_description(client):
+    import user_store as us, task_api
+    from conftest import TEST_EMAIL
+    uid = us.UserStore.get_by_email(TEST_EMAIL)["id"]
+    t = task_api.add_task(uid, {"description": "Get flu shot", "who": "@Rory"})
+    assert t["description"] == "@Rory Get flu shot" and t["who"] == "Rory"
+    t = task_api.update_task(uid, t["id"], {"who": "Sam"})
+    assert t["description"] == "@Sam Get flu shot" and t["who"] == "Sam"
+    t = task_api.update_task(uid, t["id"], {"description": "Book appointment", "who": "Sam"})
+    assert t["description"] == "@Sam Book appointment"
+    t = task_api.update_task(uid, t["id"], {"who": None})
+    assert t["description"] == "Book appointment" and t["who"] is None
+    import pytest
+    with pytest.raises(task_api.ApiError):
+        task_api.add_task(uid, {"description": "x", "who": "two words"})
+
+
+def test_tool_schemas_document_delegation(client):
+    import agent_api
+    tools = {t["name"]: t for t in agent_api.TOOLS}
+    for name in ("add_task", "update_task"):
+        assert "who" in tools[name]["inputSchema"]["properties"]
+        assert "who" in tools[name]["description"]
+    assert "'who'" in tools["list_tasks"]["description"]

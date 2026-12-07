@@ -59,7 +59,8 @@ INSTRUCTIONS = (
     "user is only tracking it. Each task's 'who' field names that person (null = "
     "the user's own). Don't treat delegated tasks as things the user must do "
     "personally; frame them as reminders to follow up with that person. To "
-    "delegate a new task, put '@Name' at the start of its description."
+    "delegate a task, set its 'who' field to the person's name (add_task / "
+    "update_task); who=null makes it the user's own again."
 )
 
 
@@ -240,7 +241,10 @@ def rest_contexts():
 _DATE = {"type": "string", "pattern": r"^\d{4}-\d{2}-\d{2}$", "description": "YYYY-MM-DD"}
 _FIELDS = {
     "description": {"type": "string", "maxLength": task_api.MAX_DESCRIPTION,
-                    "description": "One line of text. No #tags — use the other fields."},
+                    "description": "One line of text. No #tags — use the other fields. "
+                                   "'@Name' in it marks the task as that person's job "
+                                   "(prefer the 'who' field); a leading 'Foo:' is just a "
+                                   "category label, not a person."},
     "due":        {**_DATE, "description": "Due date, YYYY-MM-DD. Use null to clear."},
     "start":      {**_DATE, "description": "Start date, YYYY-MM-DD. Use null to clear."},
     "priority":   {"type": ["string", "null"], "enum": [*task_api.PRIORITIES, None]},
@@ -253,6 +257,11 @@ _FIELDS = {
     "status":     {"type": ["string", "null"], "enum": [*task_api.STATUSES, None]},
     "starred":    {"type": "boolean"},
     "notes":      {"type": ["string", "null"], "description": "Free-form, may be multi-line."},
+    "who":        {"type": ["string", "null"],
+                   "description": "Delegate the task: the first name of the person whose job "
+                                  "it is (e.g. 'Rory'). The user is then only tracking it. "
+                                  "null or 'me' makes it the user's own task. Stored as "
+                                  "'@Rory' at the start of the description."},
 }
 _FIELDS["due"]["type"] = ["string", "null"]
 _FIELDS["start"]["type"] = ["string", "null"]
@@ -267,7 +276,10 @@ TOOLS = [
     {"name": "list_tasks", "scope": "read",
      "title": "List tasks",
      "description": "List the user's tasks, sorted by due date then priority. Defaults to "
-                    "open tasks. Use due_before=<today> for overdue+today." + _DATA_NOTE,
+                    "open tasks. Use due_before=<today> for overdue+today. Each task has a "
+                    "'who' field: null for the user's own task, or the name of the person it's "
+                    "delegated to ('@Name' in the description) — those are reminders to follow "
+                    "up with that person, not things the user does personally." + _DATA_NOTE,
      "inputSchema": {"type": "object", "additionalProperties": False, "properties": {
          "status": {"type": "string", "enum": ["open", "done", "all"], "default": "open"},
          "context": {"type": "string"}, "project": {"type": "string"},
@@ -295,7 +307,9 @@ TOOLS = [
      "annotations": {"readOnlyHint": True, "openWorldHint": False}},
 
     {"name": "add_task", "scope": "write", "title": "Add a task",
-     "description": "Create a new open task. Only description is required.",
+     "description": "Create a new open task. Only description is required. For something "
+                    "another person needs to do (\"remind me Rory needs a flu shot\"), set "
+                    "who='Rory' and describe the task itself (\"Get flu shot\").",
      "inputSchema": {"type": "object", "additionalProperties": False,
                      "required": ["description"],
                      "properties": {**_FIELDS, "section": {
@@ -305,7 +319,8 @@ TOOLS = [
 
     {"name": "update_task", "scope": "write", "title": "Update a task",
      "description": "Change one or more fields on a task. Omitted fields are left alone; "
-                    "pass null to clear a field.",
+                    "pass null to clear a field. Use who='Name' to delegate a task or who=null "
+                    "to make it the user's own again.",
      "inputSchema": {"type": "object", "additionalProperties": False, "required": ["id"],
                      "properties": {"id": _ID, "version": _VERSION, **_FIELDS}},
      "annotations": {"readOnlyHint": False, "destructiveHint": False,

@@ -49,7 +49,8 @@ MAX_LIST        = 500
 
 # Fields an agent may set, mapped to the setter on Task.
 _SETTABLE = ("description", "due", "start", "priority", "context", "project",
-             "recurrence", "status", "starred", "notes")
+             "recurrence", "status", "starred", "notes", "who")
+_WHO_NAME_RE = re.compile(r"^[A-Za-z][\w-]{0,39}$")
 
 
 def _err(field: str, msg: str):
@@ -113,6 +114,14 @@ def _validate(field: str, value):
         if not _REP_RE.match(v):
             raise _err(field, "must look like 1d, 2w, 1m, 1y (append + to repeat "
                               "from completion date) or weekdays like mon,wed,fri")
+        return v
+    if field == "who":
+        v = value.strip().lstrip("@")
+        if v.lower() == "me":
+            return None
+        if not _WHO_NAME_RE.match(v):
+            raise _err(field, "must be a single name like 'Rory' (letters, digits, - or _), "
+                              "or null / 'me' to make it the user's own task")
         return v
     if field in ("context", "project"):
         if not _WORD_RE.match(value):
@@ -199,6 +208,13 @@ def _to_storage_notes(text: str) -> str:
 
 
 def _apply(task, field: str, value):
+    if field == "who":
+        # Delegation lives in the description as '@Name' (the UI and stats read
+        # it from there), so set/replace/remove that token rather than a tag.
+        from task_manager import _WHO_AT
+        desc = re.sub(r"\s{2,}", " ", _WHO_AT.sub("", task.description or "", count=1)).strip()
+        task.description = f"@{value} {desc}".strip() if value else desc
+        return
     if field == "description":
         task.description = value
     elif field == "notes":
@@ -281,6 +297,11 @@ def get_task(user_id: str, task_id: str) -> dict:
     return serialize(task)
 
 
+def _ordered(values: dict):
+    """'who' rewrites the description, so apply it after any new description."""
+    return sorted(values.items(), key=lambda kv: kv[0] == "who")
+
+
 def add_task(user_id: str, fields: dict) -> dict:
     values = _normalise_fields(fields, creating=True)
     if "description" not in values:
@@ -293,7 +314,7 @@ def add_task(user_id: str, fields: dict) -> dict:
     # Build the line via a Task so tag formatting matches everywhere else.
     from task_manager import Task
     t = Task("- [ ] placeholder", -1)
-    for k, v in values.items():
+    for k, v in _ordered(values):
         _apply(t, k, v)
     t.tags.pop("#id", None)
     t.tags.setdefault("#start", date.today().isoformat())
@@ -311,7 +332,7 @@ def update_task(user_id: str, task_id: str, fields: dict, expected_version=None)
     with get_user_lock(user_id):
         task, lst, in_archive = _load(user_id, task_id)
         _check_version(task, expected_version)
-        for k, v in values.items():
+        for k, v in _ordered(values):
             _apply(task, k, v)
         _save(user_id, lst, in_archive)
     return get_task(user_id, task_id)
