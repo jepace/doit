@@ -1399,6 +1399,44 @@ document.addEventListener('click', e => {
   applyFilters();
 }, true);
 
+// After an inline edit saves: mirror the new value onto the task's other view
+// (table row <-> mobile card) and, for fields that decide order or grouping,
+// move the task to its sorted place. Leaving an edited row where it was (e.g.
+// a due date pushed from yesterday to today) made the list silently unsorted,
+// and the next header refresh, such as checking a task off, then dropped
+// group headers into the middle of the list.
+const REPOSITION_FIELDS = new Set(['due', 'priority', 'context', 'description', 'start']);
+function taskFieldChanged(id, field, val, displayVal) {
+  const row  = document.querySelector(`.task-row[data-id="${id}"]`);
+  const card = document.querySelector(`.task-card[data-id="${id}"]`);
+  const tnr  = document.querySelector(`.tasks-table .note-row[data-id="${id}"]`);
+  for (const el of [row, card]) {
+    if (!el) continue;
+    if (field === 'due')      el.dataset.due = val || '';
+    if (field === 'context')  el.dataset.ctx = val || '';
+    if (field === 'priority') {
+      el.dataset.pri = val || '';
+      el.classList.remove('pri-top', 'pri-high', 'pri-medium', 'pri-low', 'pri-none');
+      el.classList.add(priClass(val));
+    }
+    const sp = el.querySelector(`.ecell[data-field="${field}"]`);
+    if (sp && sp.textContent.trim() !== (displayVal || '—')) {
+      sp.textContent = displayVal || '—';
+      sp.classList.toggle('empty', !val);
+      if (field === 'description') renderWho(sp);
+      if (field === 'due' && sp.classList.contains('card-due')) applyDueStyling(sp, val);
+    }
+  }
+  if (!REPOSITION_FIELDS.has(field)) return;
+  if (row && tnr && row.style.display !== 'none') {
+    withScrollAnchor('.tasks-table tbody .task-row', id, () => {
+      row.remove(); tnr.remove();
+      insertRowSorted(row, tnr);   // also reconciles group headers
+    });
+  }
+  if (card) withScrollAnchor('#card-list .task-card', id, () => buildCardGroups());
+}
+
 function makeEditable(span) {
   const id    = span.dataset.id;
   const field = span.dataset.field;
@@ -1460,7 +1498,7 @@ function makeEditable(span) {
     if (field === 'due' && span.classList.contains('card-due')) {
       applyDueStyling(span, val);
     }
-    apiUpdate(id, field, val);
+    apiUpdate(id, field, val).then(j => { if (j && j.ok) taskFieldChanged(id, field, val, displayVal); });
   };
 
   const cancel = () => td.replaceChild(span, inp);
