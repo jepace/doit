@@ -128,7 +128,31 @@
   .ecell { display: block; cursor: pointer; overflow: hidden; text-overflow: ellipsis;
            white-space: nowrap; border-radius: 3px; padding: 1px 3px; color: var(--text); }
   .ecell.empty { color: var(--text2); }
-  .ecell:hover { background: var(--accent); color: #fff !important; border-radius: 3px; }
+  /* Hover highlight only where there's a real pointer: on a touchscreen,
+     :hover "sticks" after a tap and leaves the cell painted blue. */
+  @media (hover: hover) {
+    .ecell:hover { background: var(--accent); color: #fff !important; border-radius: 3px; }
+  }
+
+  /* ── Touchscreens (iPad, phones) ───────────────────────────
+     Finger-sized targets (the table's checkboxes were 15px and the note
+     button 8×14px), and 16px text in every field: iOS zooms the whole page
+     when you focus an input with smaller text. Mouse users keep the compact
+     layout. */
+  @media (pointer: coarse) {
+    .done-cb, .sel-cb, #show-done, .group-header-row .grp-select-all { width: 22px; height: 22px; }
+    .tasks-table .note-btn, .tasks-table .delete-btn { font-size: 18px; padding: 10px 12px; opacity: .7; }
+    .task-card .card-note-btn { min-width: 44px; min-height: 44px; font-size: 22px; }
+    .add-form input, .add-form select, .edit-inline, .note-textarea,
+    .filter-text, .filter-bar select { font-size: 16px; }
+    .add-form input, .add-form select { padding: 6px 8px; }
+    /* Date fields open a picker rather than a keyboard, so no zoom risk —
+       keep them compact so the full date fits in the column. */
+    .add-form input[type=date] { font-size: 13px; padding: 6px 4px; }
+    .add-btn { font-size: 15px; padding: 8px 10px; }
+    .note-actions button { font-size: 15px; padding: 9px; }
+    .show-completed { font-size: 15px; }
+  }
 
   /* Inline edit input — created dynamically, replaces span */
   .edit-inline { width: 100%; padding: 2px 4px; font-size: 12px; border: 1px solid var(--accent);
@@ -273,7 +297,7 @@
     .toolbar { align-items: flex-start; }
     .filter-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .filter-bar .filter-text { grid-column: 1 / -1; order: -1; min-width: 0; font-size: 16px; padding: 7px 10px; }
-    .filter-bar select { font-size: 14px; padding: 6px 8px; }
+    .filter-bar select { font-size: 16px; padding: 6px 8px; }
     .filter-bar .show-completed { order: 1; grid-column: 1 / 3; padding: 2px 0; }
     .filter-bar .filter-clear, .filter-bar .filter-count { order: 2; }
 
@@ -524,10 +548,9 @@
     <label>Start</label>
     <input id="f-start" type="date">
   </td>
-  <td class="col-note" style="text-align:center; vertical-align:bottom;">
+  <td class="col-note" colspan="2" style="width:100px; text-align:center; vertical-align:bottom;">
     <button class="add-btn" onclick="addTask()">Add Task</button>
   </td>
-  <td class="col-sel"></td>
 </tr>
 </table>
 
