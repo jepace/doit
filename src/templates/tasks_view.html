@@ -897,6 +897,7 @@ async function loadArchive() {
 async function refreshShowDone() {
   if (showDoneCb.checked) await loadArchive();
   applyShowDone();
+  applyFilters();   // newly loaded completed rows must respect the active filters
   sortTable();
   buildCardGroups();
 }
@@ -930,6 +931,19 @@ function dueMatches(due, f) {
   return true;
 }
 
+// Date filter for completed tasks, by completion date: the "today"-ish
+// filters show what was done today, "This week" what was done in the last
+// 7 days, and "No due date" doesn't narrow them.
+function doneMatches(done, f) {
+  if (!f || f === 'none') return true;
+  if (!done) return false;
+  if (f === 'week') {
+    const wk = new Date(Date.now() - 6*86400000).toLocaleDateString('en-CA');
+    return done >= wk && done <= today;
+  }
+  return done === today;   // overdue / today / overdue-today
+}
+
 // Text search is ANDed with the dropdown filters, so it narrows whatever
 // context/date/priority view is already selected. Every whitespace-separated
 // word must appear somewhere in the description, context or notes.
@@ -944,7 +958,15 @@ function searchText(el) {
 function rowMatchesFilters(el) {
   if (filters.context  && (el.dataset.ctx    || '') !== filters.context)  return false;
   if (filters.priority && (el.dataset.pri    || '') !== filters.priority) return false;
-  if (filters.due      && !dueMatches(el.dataset.due || '', filters.due)) return false;
+  if (filters.due) {
+    // A completed task's old due date says nothing useful ("Due today" used to
+    // hide every completed task, "Overdue" showed all of them), so for those
+    // the date filter applies to when it was done instead.
+    const ok = el.classList.contains('completed')
+      ? doneMatches(el.dataset.done || '', filters.due)
+      : dueMatches(el.dataset.due || '', filters.due);
+    if (!ok) return false;
+  }
   if (filters.text) {
     const hay = searchText(el);
     if (!filters.text.toLowerCase().split(/\s+/).filter(Boolean).every(w => hay.includes(w)))
