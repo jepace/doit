@@ -464,6 +464,11 @@ def auth_login():
         else:
             email    = request.form.get("email", "").strip()
             password = request.form.get("password", "")
+            if not email or not password:
+                # Blank submissions (bots, autofill) aren't password guesses:
+                # don't run auth, count a failure, or log a "login failed".
+                return render_template("login.html", error="Enter your email and password.",
+                                       next=request.args.get("next", ""))
             # Per-(account, IP) failure budget: stops one attacker guessing a
             # given account without letting them lock its real owner out.
             fail_key = f"loginfail:{email.lower()}:{ip}"

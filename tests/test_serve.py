@@ -1295,3 +1295,11 @@ class TestNotesDisplay:
                            data=json.dumps({"task_id": tid, "field": "notes", "value": notes}))
         html = authed_client.get("/").data.decode()
         assert ">Line one\nLine two\n  nested\n\nAfter blank</textarea>" in html
+
+
+def test_blank_login_is_not_a_failed_attempt(client, caplog):
+    import logging
+    with caplog.at_level(logging.WARNING, logger="doit"):
+        r = client.post("/auth/login", data={"email": "", "password": ""})
+    assert r.status_code == 200 and b"Enter your email and password" in r.data
+    assert "login: failed" not in caplog.text
