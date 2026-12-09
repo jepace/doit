@@ -246,6 +246,17 @@
   .who-chip { display: inline-block; font-size: .85em; font-weight: 600; color: #af52de;
               background: #af52de1f; border-radius: 4px; padding: 0 5px; margin: 0 1px; cursor: pointer; }
   .who-chip:hover { background: #af52de38; }
+  #undo-toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom, 0px));
+                transform: translate(-50%, 150%); opacity: 0; transition: transform .2s ease, opacity .2s ease;
+                display: flex; align-items: center; gap: 14px; max-width: min(92vw, 520px);
+                background: #1c1c1e; color: #fff; border-radius: 12px; padding: 10px 10px 10px 16px;
+                box-shadow: 0 6px 24px rgba(0,0,0,.3); z-index: 400; font-size: 14px; }
+  #undo-toast.show { transform: translate(-50%, 0); opacity: 1; }
+  #undo-toast .undo-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  #undo-toast button { flex-shrink: 0; background: none; border: none; color: #0a84ff; font-weight: 700;
+                       font-size: 15px; padding: 8px 12px; cursor: pointer; border-radius: 8px; }
+  #undo-toast button:hover { background: #ffffff1a; }
+  @media (max-width: 900px) { #undo-toast { bottom: calc(100px + var(--safe-bottom, 0px)); } }  /* above the + button */
   .done-date { display: inline-block; font-size: 11px; font-weight: 600; color: var(--success, #34c759);
                background: #34c75918; border-radius: 4px; padding: 1px 6px; margin-left: 8px; white-space: nowrap; }
 
@@ -297,7 +308,7 @@
     .toolbar { align-items: flex-start; }
     .filter-bar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
     .filter-bar .filter-text { grid-column: 1 / -1; order: -1; min-width: 0; font-size: 16px; padding: 7px 10px; }
-    .filter-bar select { font-size: 16px; padding: 6px 8px; }
+    .filter-bar select { font-size: 16px; padding: 6px 4px; text-overflow: ellipsis; }
     .filter-bar .show-completed { order: 1; grid-column: 1 / 3; padding: 2px 0; }
     .filter-bar .filter-clear, .filter-bar .filter-count { order: 2; }
 
@@ -1127,6 +1138,42 @@ function withScrollAnchor(sel, excludeId, fn) {
 // Shared post-completion DOM update. Called after the API confirms done.
 // animate=true: collapse card smoothly (checkbox path).
 // animate=false: card is already off-screen (swipe path), just hide & rebuild.
+// ── Undo a completion ────────────────────────────────────────
+// A mis-tap used to mean digging the task out of the Completed list at the
+// bottom of a long page. For a few seconds after every completion, a toast
+// offers Undo: it reopens the task and, if it was recurring, deletes the next
+// occurrence that completing it created. Then the page reloads (scroll kept).
+let undoTimer = null;
+function showUndo(id, nextId, desc) {
+  let t = document.getElementById('undo-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'undo-toast';
+    t.setAttribute('role', 'status');
+    t.innerHTML = '<span class="undo-msg"></span><button type="button">Undo</button>';
+    document.body.appendChild(t);
+  }
+  t.querySelector('.undo-msg').textContent = `Done: ${desc}`;   // text only, never HTML
+  const btn = t.querySelector('button');
+  btn.disabled = false;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    clearTimeout(undoTimer);
+    const r = await apiUpdate(id, 'complete', 'false');
+    if (!r || !r.ok) { alert('Could not undo — please try again.'); btn.disabled = false; return; }
+    if (nextId) {
+      await fetch('/tasks/bulk-update', {
+        method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken},
+        body: JSON.stringify({action: 'delete', task_ids: [nextId]})
+      });
+    }
+    reloadPage();
+  };
+  t.classList.add('show');
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => t.classList.remove('show'), 8000);
+}
+
 async function applyCompletion(id, animate) {
   const row  = document.querySelector(`.task-row[data-id="${id}"]`);
   const card = document.querySelector(`.task-card[data-id="${id}"]`);
@@ -1155,6 +1202,7 @@ async function applyCompletion(id, animate) {
   const tnr = document.querySelector(`.tasks-table .note-row[data-id="${id}"]`);
   const cnr = document.querySelector(`.card-note-row[data-id="${id}"]`);
   const nt  = data.next_task;  // recurring task → next occurrence to insert
+  showUndo(id, nt?.id, (row || card)?.querySelector('.ecell[data-field="description"]')?.textContent.trim() || 'Task');
 
   // finalize(): after the completed task is out of view, insert the next
   // recurrence (if any) in its sorted position and refresh groups — no reload.
