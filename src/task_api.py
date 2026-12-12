@@ -37,7 +37,7 @@ class ApiError(Exception):
 # ---------------------------------------------------------------------------
 
 PRIORITIES = ("top", "high", "medium", "low")
-STATUSES   = ("waiting", "blocked", "in-progress", "someday")
+STATUSES   = ("waiting", "blocked", "in-progress", "someday", "review")
 _WEEKDAYS  = "mon|tue|wed|thu|fri|sat|sun"
 _REP_RE    = re.compile(rf"^(\d{{1,3}}[dwmy]\+?|({_WEEKDAYS})(,({_WEEKDAYS}))*)$")
 _DATE_RE   = re.compile(r"^\d{4}-\d{2}-\d{2}$")

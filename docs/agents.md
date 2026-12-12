@@ -94,3 +94,14 @@ To delegate, pass `"who": "Rory"` to `add_task` / `update_task` (REST: `POST` /
 `PATCH` body) — doit writes the `@Rory` into the description for you.
 `"who": null` (or `"me"`) removes it. A leading `Foo:` in a description is a
 category label, not a person.
+
+## Tasks for Claude (`@Claude`)
+
+Tag a task `@Claude` (or set `who: "Claude"`) to ask an AI assistant to work
+on it. An assistant asked to "work through my @Claude tasks" — or the daily
+scheduled run — lists them with `who=Claude`, researches/plans/drafts, appends
+its answer to the task's notes under `## ✨ Claude — <date>`, and hands the
+task back with `who: null, status: "review"`. The web UI shows those with a
+"✨ Claude replied" chip; tapping it opens the note and clears the status.
+Assistants may only change the notes, `who` and status of `@Claude` tasks — no
+completing, deleting or re-dating, and nothing outside doit.

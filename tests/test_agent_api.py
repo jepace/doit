@@ -457,3 +457,19 @@ def test_tool_schemas_document_delegation(client):
         assert "who" in tools[name]["inputSchema"]["properties"]
         assert "who" in tools[name]["description"]
     assert "'who'" in tools["list_tasks"]["description"]
+
+
+def test_claude_handoff_workflow(client):
+    """An assistant answers an @Claude task: notes appended, who cleared, status=review."""
+    import user_store as us, task_api, agent_api
+    from conftest import TEST_EMAIL
+    uid = us.UserStore.get_by_email(TEST_EMAIL)["id"]
+    t = task_api.add_task(uid, {"description": "Find a CD player under $75", "who": "Claude"})
+    assert [x["id"] for x in task_api.list_tasks(uid, who="claude")["tasks"]] == [t["id"]]
+    t = task_api.update_task(uid, t["id"], {"notes": "## ✨ Claude — 2026-12-12\n- [ ] Order it",
+                                            "who": None, "status": "review"})
+    assert t["who"] is None and t["status"] == "review" and t["description"] == "Find a CD player under $75"
+    assert task_api.list_tasks(uid, who="claude")["tasks"] == []
+    lt = next(x for x in agent_api.TOOLS if x["name"] == "list_tasks")
+    assert "who='Claude'" in lt["description"] and "status='review'" in lt["description"]
+    assert "never complete, delete" in agent_api.INSTRUCTIONS

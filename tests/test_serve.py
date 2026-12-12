@@ -1303,3 +1303,13 @@ def test_blank_login_is_not_a_failed_attempt(client, caplog):
         r = client.post("/auth/login", data={"email": "", "password": ""})
     assert r.status_code == 200 and b"Enter your email and password" in r.data
     assert "login: failed" not in caplog.text
+
+
+def test_review_chip_rendered_and_cleared(authed_client):
+    import user_store as us, task_api
+    uid = us.UserStore.get_by_email(TEST_EMAIL)["id"]
+    t = task_api.add_task(uid, {"description": "Plan trip", "status": "review"})
+    assert b'class="review-chip" data-id="' + t["id"].encode() in authed_client.get("/").data
+    authed_client.post("/tasks/update", content_type="application/json",
+                       data=json.dumps({"task_id": t["id"], "field": "status", "value": ""}))
+    assert b'class="review-chip"' not in authed_client.get("/").data
