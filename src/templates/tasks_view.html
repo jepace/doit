@@ -257,6 +257,61 @@
   .who-chip { display: inline-block; font-size: .85em; font-weight: 600; color: #af52de;
               background: #af52de1f; border-radius: 4px; padding: 0 5px; margin: 0 1px; cursor: pointer; }
   .who-chip:hover { background: #af52de38; }
+  /* ── Note panel ── side panel on wide screens, full screen on narrow */
+  #note-backdrop { position: fixed; inset: 0; background: #0006; opacity: 0; pointer-events: none;
+                   transition: opacity .18s ease; z-index: 450; }
+  #note-backdrop.open { opacity: 1; pointer-events: auto; }
+  #note-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(560px, 46vw);
+                background: var(--bg); color: var(--text); border-left: 1px solid var(--border);
+                box-shadow: -8px 0 30px #0003; z-index: 460; display: flex; flex-direction: column;
+                transform: translateX(105%); transition: transform .2s ease; visibility: hidden;
+                padding-top: var(--safe-top, 0px); padding-bottom: var(--safe-bottom, 0px); }
+  #note-panel.open { transform: none; visibility: visible; }
+  .np-head { display: flex; gap: 12px; align-items: flex-start; padding: 16px 16px 10px;
+             border-bottom: 1px solid var(--border); }
+  .np-titles { flex: 1; min-width: 0; }
+  .np-title { font-size: 17px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
+  .np-meta { font-size: 12px; color: var(--text2); margin-top: 3px; }
+  .np-meta:empty { display: none; }
+  .np-x { background: none; border: none; color: var(--text2); font-size: 20px; line-height: 1;
+          cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+  .np-x:hover { background: var(--bg3); color: var(--text); }
+  .np-toolbar { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--border); }
+  .np-toolbar button { background: var(--bg2); color: var(--text); border: 1px solid var(--border);
+                       border-radius: 6px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+  .np-toolbar button:hover { border-color: var(--accent); }
+  .np-toolbar .np-preview { margin-left: auto; }
+  .np-body { flex: 1; min-height: 0; display: flex; padding: 12px 16px; }
+  #note-panel .np-view { flex: 1; max-height: none; overflow-y: auto; font-size: 14px; border: none;
+                         border-left: 3px solid var(--accent); border-radius: 0; padding: 4px 4px 4px 14px; }
+  .np-text { flex: 1; width: 100%; resize: none; font: 14px/1.55 ui-monospace, Menlo, Consolas, monospace;
+             color: var(--text); background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+             padding: 10px 12px; box-sizing: border-box; outline: none; }
+  .np-text:focus { border-color: var(--accent); }
+  .np-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--border); }
+  .np-hint { flex: 1; font-size: 11px; color: var(--text2); }
+  .np-btn { border: 1px solid var(--border); background: var(--bg3); color: var(--text); border-radius: 8px;
+            padding: 8px 16px; font-size: 14px; cursor: pointer; }
+  .np-save, .np-edit { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .np-save:disabled { opacity: .6; }
+  /* Modes: view = formatted note; edit = textarea + toolbar; preview = toolbar + formatted draft */
+  #note-panel[data-mode="view"] .np-toolbar, #note-panel[data-mode="view"] .np-text,
+  #note-panel[data-mode="view"] .np-cancel, #note-panel[data-mode="view"] .np-save,
+  #note-panel[data-mode="view"] .np-hint { display: none; }
+  #note-panel[data-mode="view"] .np-foot { justify-content: flex-end; }
+  #note-panel[data-mode="edit"] .np-view, #note-panel[data-mode="edit"] .np-edit,
+  #note-panel[data-mode="preview"] .np-text, #note-panel[data-mode="preview"] .np-edit { display: none; }
+  #note-panel[data-mode="preview"] .np-toolbar [data-md] { visibility: hidden; }
+  @media (max-width: 900px) {
+    #note-panel { width: 100%; border-left: none; }
+    .np-hint { display: none; }
+    body.note-panel-open { overflow: hidden; }
+  }
+  @media (pointer: coarse) {
+    .np-text { font-size: 16px; }             /* no iOS focus zoom */
+    .np-toolbar button { padding: 8px 12px; font-size: 15px; }
+    .np-x { font-size: 24px; padding: 8px 12px; }
+  }
   #undo-toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom, 0px));
                 transform: translate(-50%, 150%); opacity: 0; transition: transform .2s ease, opacity .2s ease;
                 display: flex; align-items: center; gap: 14px; max-width: min(92vw, 520px);
@@ -695,10 +750,6 @@
     <td colspan="9">
       <textarea class="note-textarea" autocomplete="off" data-id="{{ task.id }}"
                 placeholder="Notes…">{{ task.notes }}</textarea>
-      <div class="note-actions">
-        <button onclick="saveNote('{{ task.id }}')">Save</button>
-        <button onclick="closeNote('{{ task.id }}')">Cancel</button>
-      </div>
     </td>
   </tr>
   {% endfor %}
@@ -757,10 +808,6 @@
   <div class="card-note-row" data-id="{{ task.id }}">
     <textarea class="note-textarea" autocomplete="off" data-id="{{ task.id }}"
               placeholder="Notes…">{{ task.notes }}</textarea>
-    <div class="note-actions">
-      <button onclick="saveNote('{{ task.id }}')">Save</button>
-      <button onclick="closeNote('{{ task.id }}')">Cancel</button>
-    </div>
   </div>
 {% endfor %}
 {# Completed tasks are NOT rendered here — they live in archive.md and are
@@ -1296,19 +1343,14 @@ function createNoteRow(t, cls) {
   const el = document.createElement(cls === 'card' ? 'div' : 'tr');
   if (cls === 'card') {
     el.className = 'card-note-row'; el.dataset.id = id;
-    el.innerHTML = `<textarea class="note-textarea" autocomplete="off" placeholder="Notes…"></textarea>`
-      + `<div class="note-actions"><button>Save</button><button>Cancel</button></div>`;
+    el.innerHTML = `<textarea class="note-textarea" autocomplete="off" placeholder="Notes…"></textarea>`;
   } else {
     el.className = 'note-row'; el.dataset.id = id;
-    el.innerHTML = `<td colspan="9"><textarea class="note-textarea" autocomplete="off" placeholder="Notes…"></textarea>`
-      + `<div class="note-actions"><button>Save</button><button>Cancel</button></div></td>`;
+    el.innerHTML = `<td colspan="9"><textarea class="note-textarea" autocomplete="off" placeholder="Notes…"></textarea></td>`;
   }
   const ta = el.querySelector('.note-textarea');
   ta.dataset.id = id;
   ta.defaultValue = ta.value = t.notes || '';   // see resetNoteBoxes()
-  const [saveB, cancelB] = el.querySelectorAll('.note-actions button');
-  saveB.setAttribute('onclick', `saveNote('${id}')`);
-  cancelB.setAttribute('onclick', `closeNote('${id}')`);
   return el;
 }
 
@@ -1611,19 +1653,7 @@ document.querySelectorAll('.ecell').forEach(wireEcell);
 function wireNoteBtn(btn) {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
-    const id = btn.dataset.id;
-    if (!id) return;
-    // Toggle table note row
-    const tnr = document.querySelector(`.tasks-table .note-row[data-id="${id}"]`);
-    const cnr = document.querySelector(`.card-note-row[data-id="${id}"]`);
-    const opening = !(tnr || cnr)?.classList.contains('open');
-    if (opening) showNote(id);
-    [tnr, cnr].forEach(r => {
-      if (!r) return;
-      r.classList.toggle('open', opening);
-      const ta = r.querySelector('.note-textarea');
-      if (opening && r.offsetParent && !ta.parentElement.classList.contains('viewing')) ta.focus();
-    });
+    if (btn.dataset.id) openNotePanel(btn.dataset.id);
   });
 }
 document.querySelectorAll('.note-btn, .card-note-btn').forEach(wireNoteBtn);
@@ -1721,51 +1751,8 @@ async function toggleNoteCheckbox(id, lineIdx, cb) {
   const r = await apiUpdate(id, 'notes', val);
   cb.disabled = false;
   if (!r || !r.ok) { cb.checked = !want; alert('Could not save — please try again.'); return; }
-  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(t => { t.defaultValue = val; t.value = val; });
-  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(t => {
-    const v = t.parentElement.querySelector('.note-view');
-    if (v) renderNoteView(v, val, id);
-  });
+  storeNote(id, val);
 }
-function initNoteBox(ta) {
-  const box = ta.parentElement;
-  if (box.classList.contains('note-box')) return;
-  box.classList.add('note-box');
-  const id = ta.dataset.id;
-  ta.nextElementSibling?.classList.add('note-edit-actions');
-  const view = document.createElement('div');
-  view.className = 'note-view';
-  view.addEventListener('click', e => { if (!e.target.closest('a, .md-task')) editNote(id); });
-  const acts = document.createElement('div');
-  acts.className = 'note-actions note-view-actions';
-  const editB = document.createElement('button'); editB.textContent = 'Edit';
-  const closeB = document.createElement('button'); closeB.textContent = 'Close';
-  editB.addEventListener('click', () => editNote(id));
-  closeB.addEventListener('click', () => closeNote(id));
-  acts.append(editB, closeB);
-  box.insertBefore(view, ta);
-  box.append(acts);
-}
-// Called when a note opens: saved text → read view; empty → straight to editing.
-function showNote(id) {
-  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => {
-    initNoteBox(ta);
-    const box = ta.parentElement, text = ta.defaultValue;
-    if (text.trim()) {
-      renderNoteView(box.querySelector('.note-view'), text, ta.dataset.id);
-      box.classList.add('viewing');
-    } else {
-      box.classList.remove('viewing');
-    }
-  });
-}
-function editNote(id) {
-  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => {
-    ta.parentElement.classList.remove('viewing');
-    if (ta.offsetParent) ta.focus();
-  });
-}
-
 // Firefox (and others, on back/forward) refill form fields after a reload by
 // their position on the page, not by which task they belong to. The task order
 // changes between loads, so a stale value — usually an empty box — can land on
@@ -1780,50 +1767,183 @@ function resetNoteBoxes() {
 resetNoteBoxes();
 window.addEventListener('pageshow', e => { if (e.persisted) resetNoteBoxes(); });
 
-function closeNote(id) {
-  // Discard unsaved edits so reopening shows what's actually saved.
-  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => { ta.value = ta.defaultValue; });
-  const tnr = document.querySelector(`.tasks-table .note-row[data-id="${id}"]`);
-  if (tnr) tnr.classList.remove('open');
-  const cnr = document.querySelector(`.card-note-row[data-id="${id}"]`);
-  if (cnr) cnr.classList.remove('open');
+// ── Note panel ───────────────────────────────────────────────
+// Notes open in a panel: slides in from the right on wide screens, full
+// screen on phones / iPad portrait. A formatted read view (links, tickable
+// checklists) with Edit → a roomy textarea, a small toolbar and Preview.
+// The hidden per-task .note-textarea elements stay the stored copy (search,
+// the note icons and resetNoteBoxes() read them); the panel reads and writes
+// through noteText()/storeNote().
+function noteText(id) {
+  return document.querySelector(`.note-textarea[data-id="${id}"]`)?.defaultValue || '';
 }
-
-async function saveNote(id) {
-  // Read from whichever row is open
-  let val = '';
-  const tnr = document.querySelector(`.tasks-table .note-row[data-id="${id}"]`);
-  const cnr = document.querySelector(`.card-note-row[data-id="${id}"]`);
-  if (tnr && tnr.classList.contains('open')) {
-    val = tnr.querySelector(`.note-textarea`).value;
-  } else if (cnr && cnr.classList.contains('open')) {
-    val = cnr.querySelector(`.note-textarea`).value;
-  }
-
-  // Saving an empty box over a task that has a note deletes the note. That's
-  // legitimate when you mean it, but it's also exactly what a browser-blanked
-  // box would do, so make it an explicit choice rather than a silent one.
-  const hadNote = !!document.querySelector(
-    `.note-btn.has-note[data-id="${id}"], .card-note-btn.has-note[data-id="${id}"]`);
-  if (hadNote && !val.trim() &&
-      !confirm('This will delete the note on this task. Delete it?')) return;
-
-  const result = await apiUpdate(id, 'notes', val);
-  if (!result.ok) { alert('Failed to save note. Please try again.'); return; }
-
+function storeNote(id, val) {
+  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => { ta.defaultValue = val; ta.value = val; });
   const has = val.trim().length > 0;
-  // Sync both textareas
-  // Keep defaultValue in step: it's what resetNoteBoxes() treats as the truth.
-  document.querySelectorAll(`.note-textarea[data-id="${id}"]`).forEach(ta => {
-    ta.defaultValue = val; ta.value = val;
-  });
-  // Update note buttons
   document.querySelectorAll(`.note-btn[data-id="${id}"], .card-note-btn[data-id="${id}"]`).forEach(btn => {
     btn.textContent = has ? '📝' : (btn.classList.contains('card-note-btn') ? '＋' : '+');
     btn.classList.toggle('has-note', has);
   });
-  closeNote(id);
+  if (notePanel.id === id && notePanel.mode === 'view') renderNoteView(notePanel.view, val, id);
 }
+
+const notePanel = { id: null, mode: 'view', el: null };
+function buildNotePanel() {
+  const back = document.createElement('div');
+  back.id = 'note-backdrop';
+  const el = document.createElement('aside');
+  el.id = 'note-panel';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-labelledby', 'np-title');
+  // Static markup only — task text goes in later via textContent.
+  el.innerHTML = `
+    <header class="np-head">
+      <div class="np-titles"><div class="np-title" id="np-title"></div><div class="np-meta"></div></div>
+      <button type="button" class="np-x" aria-label="Close">✕</button>
+    </header>
+    <div class="np-toolbar" role="toolbar" aria-label="Formatting">
+      <button type="button" data-md="task" title="Checklist item">☐ Item</button>
+      <button type="button" data-md="bullet" title="Bullet list">• List</button>
+      <button type="button" data-md="bold" title="Bold"><b>B</b></button>
+      <button type="button" data-md="italic" title="Italic"><i>I</i></button>
+      <button type="button" data-md="link" title="Link">Link</button>
+      <button type="button" class="np-preview" title="Preview formatting">Preview</button>
+    </div>
+    <div class="np-body">
+      <div class="note-view np-view"></div>
+      <textarea class="np-text" autocomplete="off" spellcheck="true"
+        placeholder="Notes…&#10;&#10;# Heading&#10;- bullet&#10;- [ ] checklist item&#10;**bold**  *italic*  [label](https://…)"></textarea>
+    </div>
+    <footer class="np-foot">
+      <span class="np-hint">Ctrl/⌘+Enter saves · Esc closes</span>
+      <button type="button" class="np-btn np-edit">Edit</button>
+      <button type="button" class="np-btn np-cancel">Cancel</button>
+      <button type="button" class="np-btn np-save">Save</button>
+    </footer>`;
+  document.body.append(back, el);
+  Object.assign(notePanel, { el, back, view: el.querySelector('.np-view'), ta: el.querySelector('.np-text') });
+
+  back.addEventListener('click', () => closeNotePanel());
+  el.querySelector('.np-x').addEventListener('click', () => closeNotePanel());
+  el.querySelector('.np-edit').addEventListener('click', () => setNoteMode('edit'));
+  el.querySelector('.np-cancel').addEventListener('click', () => {
+    if (noteDirty() && !confirm('Discard your changes to this note?')) return;
+    notePanel.ta.value = noteText(notePanel.id);
+    if (noteText(notePanel.id).trim()) setNoteMode('view'); else closeNotePanel(true);
+  });
+  el.querySelector('.np-save').addEventListener('click', () => saveNotePanel());
+  el.querySelector('.np-preview').addEventListener('click',
+    () => setNoteMode(notePanel.mode === 'preview' ? 'edit' : 'preview'));
+  notePanel.view.addEventListener('click', e => {
+    if (notePanel.mode === 'view' && !e.target.closest('a, .md-task')) setNoteMode('edit');
+  });
+  el.querySelectorAll('[data-md]').forEach(b => b.addEventListener('click', () => mdInsert(b.dataset.md)));
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { e.preventDefault(); closeNotePanel(); }
+    else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && notePanel.mode !== 'view') {
+      e.preventDefault(); saveNotePanel();
+    }
+  });
+}
+function noteDirty() {
+  return !!notePanel.id && notePanel.mode !== 'view' && notePanel.ta.value !== noteText(notePanel.id);
+}
+function setNoteMode(mode) {
+  const { el, ta, view, id } = notePanel;
+  // Coming from the read view there are no unsaved edits, so start from the
+  // saved note: a checklist item ticked in the read view must not be undone
+  // by saving text that was loaded before the tick.
+  if (mode === 'edit' && notePanel.mode === 'view') ta.value = noteText(id);
+  notePanel.mode = mode;
+  el.dataset.mode = mode;
+  if (mode === 'view') renderNoteView(view, noteText(id), id);
+  if (mode === 'preview') renderNoteView(view, ta.value, null);   // preview: checkboxes don't save
+  el.querySelector('.np-preview').textContent = mode === 'preview' ? 'Back to editing' : 'Preview';
+  if (mode === 'edit') ta.focus();
+}
+function openNotePanel(id) {
+  if (!notePanel.el) buildNotePanel();
+  if (notePanel.id && notePanel.id !== id && noteDirty() &&
+      !confirm('Discard your unsaved changes to the other note?')) return;
+  notePanel.id = id;
+  const src = document.querySelector(`.task-row[data-id="${id}"]`) ||
+              document.querySelector(`.task-card[data-id="${id}"]`);
+  const title = notePanel.el.querySelector('.np-title');
+  title.textContent = src?.querySelector('.ecell[data-field="description"]')?.textContent.trim() || 'Task';
+  renderWho(title);
+  const due = src?.dataset.due, ctx = src?.dataset.ctx;
+  notePanel.el.querySelector('.np-meta').textContent =
+    [due && `Due ${due}`, ctx && ctx].filter(Boolean).join('  ·  ');
+  notePanel.ta.value = noteText(id);
+  notePanel.lastFocus = document.activeElement;
+  notePanel.el.classList.add('open');
+  notePanel.back.classList.add('open');
+  document.body.classList.add('note-panel-open');
+  setNoteMode(noteText(id).trim() ? 'view' : 'edit');
+  if (notePanel.mode === 'view') notePanel.el.querySelector('.np-edit').focus();
+}
+function closeNotePanel(force) {
+  if (!notePanel.el || !notePanel.el.classList.contains('open')) return;
+  if (!force && noteDirty() && !confirm('Discard your changes to this note?')) return;
+  notePanel.el.classList.remove('open');
+  notePanel.back.classList.remove('open');
+  document.body.classList.remove('note-panel-open');
+  notePanel.id = null;
+  notePanel.lastFocus?.focus?.();
+}
+async function saveNotePanel() {
+  const id = notePanel.id, val = notePanel.ta.value;
+  // Saving an empty box over an existing note deletes it — make that explicit.
+  if (noteText(id).trim() && !val.trim() &&
+      !confirm('This will delete the note on this task. Delete it?')) return;
+  const btn = notePanel.el.querySelector('.np-save');
+  btn.disabled = true;
+  const r = await apiUpdate(id, 'notes', val);
+  btn.disabled = false;
+  if (!r || !r.ok) { alert('Failed to save note. Please try again.'); return; }
+  storeNote(id, val);
+  if (val.trim()) setNoteMode('view'); else closeNotePanel(true);
+}
+// Toolbar: list buttons prefix each selected line (or the current line);
+// bold/italic/link wrap the selection, or insert a placeholder to type over.
+function mdInsert(kind) {
+  if (notePanel.mode !== 'edit') setNoteMode('edit');
+  const ta = notePanel.ta;
+  const { selectionStart: a, selectionEnd: b, value: v } = ta;
+  if (kind === 'task' || kind === 'bullet') {
+    const prefix = kind === 'task' ? '- [ ] ' : '- ';
+    const ls = v.lastIndexOf('\n', a - 1) + 1;
+    let le = v.indexOf('\n', b);
+    if (le < 0) le = v.length;
+    // A blank line only gets a prefix when it's the only line (start a new item there).
+    const single = !v.slice(ls, le).includes('\n');
+    const lines = v.slice(ls, le).split('\n').map(l => {
+      const indent = l.match(/^\s*/)[0];
+      const body = l.slice(indent.length).replace(/^([-*+]\s+)(\[[ xX]\]\s+)?/, '');
+      return (l.trim() || single) ? indent + prefix + body : l;
+    });
+    ta.setRangeText(lines.join('\n'), ls, le, 'end');
+    ta.focus();
+    return;
+  }
+  const sel = v.slice(a, b);
+  const ph = { bold: 'bold text', italic: 'italic text', link: 'label' }[kind];
+  const inner = sel || ph;
+  const text = kind === 'bold' ? `**${inner}**` : kind === 'italic' ? `*${inner}*` : `[${inner}](https://)`;
+  ta.setRangeText(text, a, b, 'end');
+  if (kind === 'link') {                       // put the cursor where the URL goes
+    const pos = a + inner.length + 3 + 'https://'.length;
+    ta.setSelectionRange(pos, pos);
+  } else if (!sel) {                           // select the placeholder to type over
+    const off = kind === 'bold' ? 2 : 1;
+    ta.setSelectionRange(a + off, a + off + ph.length);
+  }
+  ta.focus();
+}
+window.addEventListener('beforeunload', e => {
+  if (noteDirty()) { e.preventDefault(); e.returnValue = ''; }
+});
 
 // ── Multiselect / Bulk ──────────────────────────────────────
 const bulkBtn  = document.getElementById('bulk-btn');
@@ -2666,6 +2786,7 @@ document.querySelectorAll('#card-list .task-card').forEach(wireCardSwipe);
 // ── Keyboard shortcuts ────────────────────────────────────────
 document.addEventListener('keydown', (e) => {
   if (document.activeElement.matches('input, textarea, select')) return;
+  if (document.body.classList.contains('note-panel-open')) return;  // panel has its own keys
   if (e.key === 'r' || e.key === 'R') { e.preventDefault(); location.reload(); }
   else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); document.getElementById('f-task').focus(); }
   else if (e.key === '/') { e.preventDefault(); document.getElementById('filter-text').focus(); }
