@@ -105,3 +105,22 @@ task back with `who: null, status: "review"`. The web UI shows those with a
 "✨ Claude replied" chip; tapping it opens the note and clears the status.
 Assistants may only change the notes, `who` and status of `@Claude` tasks — no
 completing, deleting or re-dating, and nothing outside doit.
+
+## Siri / Shortcuts quick add
+
+`POST /api/quick-add` adds a task to the Inbox, due today. It takes the quick-add
+token from Settings → Siri Shortcuts, either in the JSON body or as
+`Authorization: Bearer …`:
+
+```sh
+curl -s https://doit.example.com/api/quick-add \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Buy stamps", "token": "YOUR_TOKEN"}'
+```
+
+In iOS Shortcuts, put the token **in the JSON body** (fields `text` = Provided
+Input, `token` = the token) rather than in a header: a token pasted into a
+Shortcuts header can carry an invisible line break, which nginx rejects with a
+bare `400 Bad Request` before the request reaches doit. Name the shortcut
+something distinctive ("Add to doit") — Siri treats common phrases like "Do it"
+as a web search. The Settings page shows the full step-by-step setup.

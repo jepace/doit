@@ -1,0 +1,28 @@
+{# Siri / Shortcuts quick-add setup. `tok` is the plaintext token right after
+   generating it, or None. The token goes in the JSON body, not an
+   Authorization header: tokens pasted into a Shortcuts header can pick up an
+   invisible line break, which nginx rejects with a bare "400 Bad Request". #}
+<ol style="font-size:13px;color:var(--text2);margin:0 0 14px 18px;line-height:1.6;">
+  <li>In the <strong>Shortcuts</strong> app, make a new shortcut and give it a distinctive name
+      Siri won't mistake for a search, e.g. <em>Add to doit</em> (not "Do it").</li>
+  <li>Add <strong>Ask for Input</strong> — prompt "What's the task?", type Text.</li>
+  <li>Add <strong>Get Contents of URL</strong>: URL <code>{{ base_url }}/api/quick-add</code>,
+      then <em>Show More</em> → Method <strong>POST</strong>, no headers,
+      Request Body <strong>JSON</strong> with two Text fields:
+      <ul style="margin:4px 0 4px 18px;">
+        <li><code>text</code> = the <strong>Provided Input</strong> variable (tap the value,
+            pick it from the bar above the keyboard — it shows as a coloured bubble)</li>
+        <li><code>token</code> = {% if tok %}<code style="word-break:break-all;">{{ tok }}</code>{% else %}your token{% endif %}
+            (paste only the token — no "Bearer", no trailing space or line break)</li>
+      </ul></li>
+  <li>Optionally add <strong>Show Notification</strong> "Added ✓". While testing, use
+      <strong>Quick Look</strong> instead: success shows <code>{"ok": true}</code>.</li>
+  <li>Say "Hey Siri, <em>Add to doit</em>". Tasks land in your Inbox, due today.</li>
+</ol>
+<p style="font-size:12px;color:var(--text2);margin:0 0 14px;">
+  Not working? <code>Invalid or missing token</code> → regenerate and re-paste the token;
+  <code>Empty task</code> → the <code>text</code> field isn't the Provided Input variable;
+  a plain "400 Bad Request" page → a hidden character in a header or the URL.
+  Test from a computer with:
+  <code style="word-break:break-all;">curl -s {{ base_url }}/api/quick-add -H "Content-Type: application/json" -d '{"text":"test","token":"YOUR_TOKEN"}'</code>
+</p>

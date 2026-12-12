@@ -245,19 +245,15 @@
                onclick="this.select()"
                style="font-family:monospace;font-size:13px;">
       </div>
-      <p style="font-size:13px;color:var(--text2);margin-bottom:14px;">
-        In the iOS <strong>Shortcuts</strong> app: New Shortcut → <em>Get Contents of URL</em> →
-        URL <code>{{ base_url }}/api/quick-add</code>, Method <strong>POST</strong>,
-        Headers: <code>Authorization</code> = <code>Bearer {{ api_token_plain }}</code>,
-        Request Body: JSON with a <code>text</code> field set to <em>Ask Each Time</em>
-        (or to dictated Siri text). Then add it to Siri with a phrase like
-        "Add a task."
-      </p>
+      {% set tok = api_token_plain %}{% include "_shortcut_help.html" %}
     {% elif user.api_token_hash %}
       <p style="font-size:14px;margin-bottom:14px;">
         A token is <strong style="color:var(--success);">configured</strong>.
         Endpoint: <code>{{ base_url }}/api/quick-add</code>
       </p>
+      <details style="margin-bottom:14px;"><summary style="cursor:pointer;font-size:13px;">How to set up the Shortcut</summary>
+        {% set tok = None %}{% include "_shortcut_help.html" %}
+      </details>
     {% else %}
       <p style="font-size:14px;color:var(--text2);margin-bottom:14px;">
         No token yet.

@@ -1313,3 +1313,12 @@ def test_review_chip_rendered_and_cleared(authed_client):
     authed_client.post("/tasks/update", content_type="application/json",
                        data=json.dumps({"task_id": t["id"], "field": "status", "value": ""}))
     assert b'class="review-chip"' not in authed_client.get("/").data
+
+
+def test_shortcut_help_shows_body_token_setup(authed_client):
+    r = authed_client.post("/settings", data={"_csrf_token": "testcsrf", "action": "api_token_generate"})
+    html = r.data.decode()
+    assert "/api/quick-add" in html and "<code>token</code>" in html and "Provided Input" in html
+    assert "Add to doit" in html
+    later = authed_client.get("/settings").data.decode()
+    assert "How to set up the Shortcut" in later and "<code>token</code>" in later
