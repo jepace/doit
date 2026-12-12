@@ -256,9 +256,12 @@ _FIELDS = {
                                   "date), or weekdays like mon,wed,fri."},
     "status":     {"type": ["string", "null"], "enum": [*task_api.STATUSES, None]},
     "starred":    {"type": "boolean"},
-    "notes":      {"type": ["string", "null"], "description": "Free-form text. Multiple lines, blank lines between "
-                                  "paragraphs, indentation and URLs are all kept exactly as "
-                                  "sent. Use null to clear."},
+    "notes":      {"type": ["string", "null"], "description": "Free-form text, kept exactly as sent (multiple lines, "
+                                  "blank lines, indentation). Light markdown is rendered in "
+                                  "the app: # headings, - bullets, 1. numbered lists, "
+                                  "- [ ] / - [x] checklists the user can tick, **bold**, "
+                                  "*italic*, `code`, [label](https://…) links and bare URLs. "
+                                  "No HTML or images. Use null to clear."},
     "who":        {"type": ["string", "null"],
                    "description": "Delegate the task: the first name of the person whose job "
                                   "it is (e.g. 'Rory'). The user is then only tracking it. "
