@@ -12,7 +12,7 @@
   .col-rep   { width: 10%; }
   .col-pri   { width: 75px; }
   .col-start { width: 100px; }
-  .col-note  { width: 50px; }
+  .col-note  { width: 78px; }
   .col-sel   { width: 50px; }
 
   /* Add form */
@@ -141,7 +141,9 @@
      layout. */
   @media (pointer: coarse) {
     .done-cb, .sel-cb, #show-done, .group-header-row .grp-select-all { width: 22px; height: 22px; }
-    .tasks-table .note-btn, .tasks-table .delete-btn { font-size: 18px; padding: 10px 12px; opacity: .7; }
+    .tasks-table .note-btn, .tasks-table .delete-btn, .tasks-table .snooze-btn { font-size: 18px; padding: 10px 8px; opacity: .7; }
+    .col-note { width: 120px; }
+    #snooze-menu button { padding: 12px 12px; font-size: 16px; }
     .task-card .card-note-btn { min-width: 44px; min-height: 44px; font-size: 22px; }
     .add-form input, .add-form select, .edit-inline, .note-textarea,
     .filter-text, .filter-bar select { font-size: 16px; }
@@ -203,6 +205,20 @@
               padding: 0; line-height: 1; }
   .note-btn:hover, .note-btn.has-note { opacity: 1; }
   .delete-btn:hover { opacity: 1; }
+  .snooze-btn { display: block; margin: 0 auto; background: none; border: none; cursor: pointer;
+                font-size: 13px; opacity: .45; padding: 0; line-height: 1; }
+  .snooze-btn:hover { opacity: 1; }
+  #snooze-menu { position: fixed; z-index: 470; background: var(--bg); color: var(--text);
+                 border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 28px #0004;
+                 padding: 6px; min-width: 190px; display: none; }
+  #snooze-menu.open { display: block; }
+  #snooze-menu .sm-title { font-size: 11px; font-weight: 700; color: var(--text2); text-transform: uppercase;
+                           letter-spacing: .05em; padding: 4px 10px 6px; }
+  #snooze-menu button { display: flex; justify-content: space-between; gap: 16px; width: 100%;
+                        background: none; border: none; color: var(--text); text-align: left;
+                        font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 6px; cursor: pointer; }
+  #snooze-menu button:hover, #snooze-menu button:focus-visible { background: var(--bg3); outline: none; }
+  #snooze-menu button span { color: var(--text2); font-size: 12px; }
 
   .empty-state { text-align: center; padding: 60px 20px; color: var(--text2); }
 
@@ -325,6 +341,13 @@
                 background: #1c1c1e; color: #fff; border-radius: 12px; padding: 10px 10px 10px 16px;
                 box-shadow: 0 6px 24px rgba(0,0,0,.3); z-index: 400; font-size: 14px; }
   #undo-toast.show { transform: translate(-50%, 0); opacity: 1; }
+  .info-toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom, 0px)); z-index: 400;
+                transform: translate(-50%, 150%); opacity: 0; transition: transform .2s ease, opacity .2s ease;
+                background: #1c1c1e; color: #fff; border-radius: 12px; padding: 12px 16px; font-size: 14px;
+                max-width: min(92vw, 520px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .info-toast.show { transform: translate(-50%, 0); opacity: 1; }
+  @media (max-width: 900px) { .info-toast { bottom: calc(100px + var(--safe-bottom, 0px)); } }
   #undo-toast .undo-msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   #undo-toast button { flex-shrink: 0; background: none; border: none; color: #0a84ff; font-weight: 700;
                        font-size: 15px; padding: 8px 12px; cursor: pointer; border-radius: 8px; }
@@ -464,6 +487,7 @@
     .swipe-btn span { font-size: 10px; font-weight: 600; letter-spacing: .02em; }
     .swipe-note-btn   { background: #0a84ff; }
     .swipe-delete-btn { background: #ff3b30; }
+    .swipe-snooze-btn { background: #ff9500; }
     .swipe-done-btn   { background: #30d158; }
 
     .card-cb-wrap { flex-shrink: 0; }
@@ -748,6 +772,7 @@
     <td style="display:flex; gap:4px; justify-content:center; align-items:center;">
       <button class="note-btn{% if task.notes %} has-note{% endif %}"
               data-id="{{ task.id }}">{% if task.notes %}📝{% else %}+{% endif %}</button>
+      <button class="snooze-btn" data-id="{{ task.id }}" title="Snooze" aria-label="Snooze">⏰</button>
       <button class="delete-btn" title="Delete" style="color:var(--danger); opacity:.6;"
               onclick="deleteTask('{{ task.id }}')">✕</button>
     </td>
@@ -784,6 +809,7 @@
        data-complete="{{ 'true' if task.complete else 'false' }}">
     <div class="card-bg-left">
       <button class="swipe-btn swipe-note-btn" data-id="{{ task.id }}">📝<span>Note</span></button>
+      <button class="swipe-btn swipe-snooze-btn" data-id="{{ task.id }}">⏰<span>Snooze</span></button>
       <button class="swipe-btn swipe-delete-btn" data-id="{{ task.id }}">🗑<span>Delete</span></button>
     </div>
     <div class="card-bg-right">
@@ -1323,10 +1349,11 @@ function createTaskRow(t) {
     + `<td><span class="ecell" data-field="start"></span></td>`
     + `<td style="display:flex; gap:4px; justify-content:center; align-items:center;">`
     +   `<button class="note-btn">+</button>`
+    +   `<button class="snooze-btn" title="Snooze" aria-label="Snooze">⏰</button>`
     +   `<button class="delete-btn" title="Delete" style="color:var(--danger); opacity:.6;">✕</button>`
     + `</td>`
     + `<td><input type="checkbox" class="sel-cb" autocomplete="off"></td>`;
-  tr.querySelectorAll('.primary-cb, .sel-cb, .ecell, .note-btn').forEach(el => el.dataset.id = id);
+  tr.querySelectorAll('.primary-cb, .sel-cb, .ecell, .note-btn, .snooze-btn').forEach(el => el.dataset.id = id);
   const setCell = (field, val, disp) => {
     const s = tr.querySelector(`.ecell[data-field="${field}"]`);
     s.textContent = disp || '—';
@@ -1370,6 +1397,7 @@ function createTaskCard(t) {
   card.innerHTML =
     `<div class="card-bg-left">`
     +   `<button class="swipe-btn swipe-note-btn">📝<span>Note</span></button>`
+    +   `<button class="swipe-btn swipe-snooze-btn">⏰<span>Snooze</span></button>`
     +   `<button class="swipe-btn swipe-delete-btn">🗑<span>Delete</span></button>`
     + `</div>`
     + `<div class="card-bg-right">`
@@ -1383,7 +1411,7 @@ function createTaskCard(t) {
     +   `</div>`
     +   `<div class="card-right"><button class="card-note-btn">＋</button></div>`
     + `</div>`;
-  card.querySelectorAll('.swipe-note-btn, .swipe-delete-btn, .swipe-done-btn, .card-cb, .ecell, .card-note-btn')
+  card.querySelectorAll('.swipe-note-btn, .swipe-snooze-btn, .swipe-delete-btn, .swipe-done-btn, .card-cb, .ecell, .card-note-btn')
       .forEach(el => el.dataset.id = id);
   const title = card.querySelector('.card-title');
   title.textContent = t.description || '—';
@@ -2594,6 +2622,103 @@ document.getElementById('mob-add-overlay').addEventListener('click', closeMobAdd
 // ── Delete task ──────────────────────────────────────────────
 // Removes the row/card in place (collapse animation) instead of reloading,
 // so the list doesn't jump. Falls back to a reload only on conflict/error.
+// ── Snooze ───────────────────────────────────────────────────
+// One tap instead of hand-editing the due date. Tomorrow / next Monday /
+// pick-a-day set #due (moves of an open task's date later are logged as
+// postponements for /stats); Someday clears the date and sets #s:someday.
+function isoDay(d) {
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function snoozeDates() {
+  const t = new Date(); t.setHours(12, 0, 0, 0);
+  const add = n => { const d = new Date(t); d.setDate(d.getDate() + n); return d; };
+  const mon = add(((8 - t.getDay()) % 7) || 7);        // next Monday, never today
+  const fmt = d => d.toLocaleDateString(undefined, {weekday: 'short', month: 'short', day: 'numeric'});
+  return [
+    {key: 'today',    label: 'Today',       due: isoDay(t),      hint: fmt(t)},
+    {key: 'tomorrow', label: 'Tomorrow',    due: isoDay(add(1)), hint: fmt(add(1))},
+    // Saturday, offered Mon–Thu only (on Friday it would just repeat Tomorrow).
+    ...(t.getDay() >= 1 && t.getDay() <= 4
+        ? [{key: 'weekend', label: 'This weekend', due: isoDay(add(6 - t.getDay())), hint: fmt(add(6 - t.getDay()))}]
+        : []),
+    {key: 'nextweek', label: 'Next week',   due: isoDay(mon),    hint: fmt(mon)},
+    {key: 'someday',  label: 'Someday',     due: '',             hint: 'no date'},
+  ];
+}
+let snoozeId = null;
+function openSnoozeMenu(id, anchor) {
+  let m = document.getElementById('snooze-menu');
+  if (!m) {
+    m = document.createElement('div');
+    m.id = 'snooze-menu'; m.setAttribute('role', 'menu');
+    document.body.appendChild(m);
+    document.addEventListener('click', e => {
+      if (m.classList.contains('open') && !m.contains(e.target) && !e.target.closest('.snooze-btn, .swipe-snooze-btn'))
+        m.classList.remove('open');
+    });
+    m.addEventListener('keydown', e => { if (e.key === 'Escape') { m.classList.remove('open'); anchor?.focus?.(); } });
+  }
+  snoozeId = id;
+  const src = document.querySelector(`.task-row[data-id="${id}"]`) || document.querySelector(`.task-card[data-id="${id}"]`);
+  const cur = src?.dataset.due || '';
+  m.replaceChildren();
+  const title = document.createElement('div'); title.className = 'sm-title'; title.textContent = 'Snooze until';
+  m.append(title);
+  const shown = new Set();
+  for (const o of snoozeDates()) {
+    if (o.key === 'today' && (!cur || cur >= o.due)) continue;   // only offered for overdue tasks
+    if (o.due && shown.has(o.due)) continue;                     // e.g. Sunday: next week = tomorrow
+    if (o.due) shown.add(o.due);
+    const b = document.createElement('button');
+    b.type = 'button'; b.setAttribute('role', 'menuitem');
+    const l = document.createElement('b'); l.style.fontWeight = '500'; l.textContent = o.label;
+    const h = document.createElement('span'); h.textContent = o.hint;
+    b.append(l, h);
+    b.addEventListener('click', () => { m.classList.remove('open'); snoozeTask(snoozeId, o); });
+    m.append(b);
+  }
+  m.classList.add('open');
+  // Place beside the anchor, kept inside the viewport.
+  const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+  let left = Math.min(Math.max(8, r.right - mw), innerWidth - mw - 8);
+  let top = r.bottom + 6;
+  if (top + mh > innerHeight - 8) top = Math.max(8, r.top - mh - 6);
+  m.style.left = left + 'px'; m.style.top = top + 'px';
+  m.querySelector('button')?.focus();
+}
+async function snoozeTask(id, o) {
+  const inner = document.querySelector(`.task-card[data-id="${id}"] .card-inner`);
+  if (inner) swipeSnapBack(inner);
+  if (o.key === 'someday') {
+    const r1 = await apiUpdate(id, 'status', 'someday');
+    if (!r1 || !r1.ok) { alert('Could not snooze — please try again.'); return; }
+  }
+  const r = await apiUpdate(id, 'due', o.due);
+  if (!r || !r.ok) { alert('Could not snooze — please try again.'); return; }
+  taskFieldChanged(id, 'due', o.due, o.due);
+  const desc = (document.querySelector(`.task-row[data-id="${id}"], .task-card[data-id="${id}"]`)
+                ?.querySelector('.ecell[data-field="description"]')?.textContent.trim()) || 'Task';
+  showToast(`Snoozed: ${desc} → ${o.key === 'someday' ? 'Someday' : o.hint}`);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('.snooze-btn, .swipe-snooze-btn');
+  if (!b) return;
+  e.stopPropagation();
+  const id = b.dataset.id || b.closest('.task-card')?.dataset.id;
+  if (id) openSnoozeMenu(id, b);
+});
+// Small confirmation toast (shares the undo toast's look, without a button).
+function showToast(msg) {
+  let t = document.getElementById('info-toast');
+  if (!t) {
+    t = document.createElement('div'); t.id = 'info-toast'; t.setAttribute('role', 'status');
+    t.className = 'info-toast'; document.body.appendChild(t);
+  }
+  t.textContent = msg;          // text only
+  t.classList.add('show');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
 async function deleteTask(id) {
   if (!confirm('Delete this task?')) return;
 
@@ -2701,7 +2826,7 @@ async function apiUpdate(id, field, value) {
 })();
 
 // ── Card swipe gestures (mobile) ─────────────────────────────
-const SWIPE_REVEAL_W = 160;  // px: width of note+delete panel
+const SWIPE_REVEAL_W = 240;  // px: width of note+snooze+delete panel
 const SWIPE_DONE_W   =  80;  // px: width of done panel
 const SWIPE_OPEN_AT  = 100;  // px of right-swipe to latch open
 const SWIPE_DONE_AT  = 110;  // px of left-swipe to auto-trigger done

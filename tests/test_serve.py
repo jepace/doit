@@ -1322,3 +1322,32 @@ def test_shortcut_help_shows_body_token_setup(authed_client):
     assert "Add to doit" in html
     later = authed_client.get("/settings").data.decode()
     assert "How to set up the Shortcut" in later and "<code>token</code>" in later
+
+
+class TestBackupAndExport:
+    def test_export_zip_has_task_files_but_no_profile(self, authed_client):
+        import io, zipfile
+        r = authed_client.get("/settings/export")
+        assert r.status_code == 200 and r.mimetype == "application/zip"
+        names = zipfile.ZipFile(io.BytesIO(r.data)).namelist()
+        assert "tasks.md" in names and "profile.json" not in names
+
+    def test_export_requires_login(self, client):
+        assert client.get("/settings/export").status_code == 302
+
+    def test_backup_snapshot_verify_and_prune(self, client, tmp_path):
+        import os, time, tarfile, backup, task_manager
+        dest = tmp_path / "bk"
+        snap = backup.make_snapshot(task_manager.DATA_DIR, dest)
+        assert oct(snap.stat().st_mode & 0o777) == "0o600"
+        with tarfile.open(snap) as t:
+            names = t.getnames()
+        assert any(n.endswith("tasks.md") for n in names) and not any(n.endswith(".lock") for n in names)
+        old = dest / "doit-20000101-000000.tar.gz"
+        old.write_bytes(snap.read_bytes())
+        os.utime(old, (0, 0))
+        removed = backup.prune(dest, keep_days=30)
+        assert removed == [old] and snap.exists()
+        # the newest snapshot is never pruned, however old
+        os.utime(snap, (0, 0))
+        assert backup.prune(dest, keep_days=30) == [] and snap.exists()

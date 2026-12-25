@@ -1172,6 +1172,28 @@ def settings():
                            agent_tokens=UserStore.list_agent_tokens(user["id"]))
 
 
+@app.route("/settings/export")
+@require_login
+def settings_export():
+    """Download your own data as a zip: active tasks, completed archive, the
+    postponement history and display preferences. profile.json is left out on
+    purpose — it holds the password hash, 2FA secret and token hashes."""
+    import io, zipfile
+    from datetime import date
+    from flask import send_file
+    user_dir = _get_tasks_file().parent
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name in ("tasks.md", "archive.md", "history.jsonl", "preferences.json"):
+            f = user_dir / name
+            if f.is_file():
+                z.write(f, arcname=name)
+    buf.seek(0)
+    log.info("export: %s downloaded their data", g.user["email"])
+    return send_file(buf, mimetype="application/zip", as_attachment=True,
+                     download_name=f"doit-export-{date.today().isoformat()}.zip")
+
+
 @app.route("/admin")
 @require_admin
 def admin_index():

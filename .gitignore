@@ -8,3 +8,6 @@ data/
 server.log
 server.log.*
 data/
+
+# Local backup snapshots (contain password hashes / session secret)
+backups/

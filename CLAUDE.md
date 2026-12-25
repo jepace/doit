@@ -32,6 +32,8 @@ python3 src/tasks.py --file data/<uuid>/tasks.md  # CLI filter by path
 
 **`src/tasks.py`** — CLI filter tool. Reads a user's tasks file and prints filtered/sorted tasks. No Flask needed. Accepts `--user <uuid>` or `--file <path>`.
 
+**`src/backup.py`** — nightly snapshot of `data/` (cron), 30-day retention; see `docs/backups.md`. Settings → Download my data exports one user's files (`/settings/export`, never `profile.json`).
+
 **`src/config.py`** — reads `config.json`. Use `cfg_get(section, key, default)`.
 
 **`src/templates/tasks_view.html`** — the main task UI (desktop table + mobile cards).
