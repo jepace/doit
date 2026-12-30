@@ -38,9 +38,11 @@ function buildHomeCard() {
   var today = todayIso();
   var card = CardService.newCardBuilder()
     .setHeader(CardService.newCardHeader().setTitle('Due today & overdue'));
-  var tasks;
+  var tasks, more = false;
   try {
-    tasks = api('get', '/api/v1/tasks?status=open&due_before=' + today + '&limit=50').tasks;
+    var res = api('get', '/api/v1/tasks?status=open&due_before=' + today + '&limit=50');
+    tasks = res.tasks;
+    more = res.truncated;   // the API caps the list; say "50+" rather than a wrong count
   } catch (err) {
     card.addSection(CardService.newCardSection()
       .addWidget(CardService.newTextParagraph().setText('⚠️ ' + esc(err.message))));
@@ -53,7 +55,10 @@ function buildHomeCard() {
       card.addSection(CardService.newCardSection()
         .addWidget(CardService.newTextParagraph().setText('Nothing due today. 🎉')));
     }
-    if (overdue.length) card.addSection(taskSection('Overdue (' + overdue.length + ')', overdue, today));
+    // Overdue sorts first, so when the list is capped it's the overdue count that's short.
+    if (overdue.length) card.addSection(taskSection('Overdue (' + overdue.length + (more ? '+' : '') + ')', overdue, today));
+    if (more) card.addSection(CardService.newCardSection().addWidget(CardService.newTextParagraph()
+      .setText('<font color="#80868b">Showing the first 50 — open DoIt for the rest.</font>')));
     if (dueToday.length) card.addSection(taskSection('Today (' + dueToday.length + ')', dueToday, today));
   }
   card.setFixedFooter(footer());

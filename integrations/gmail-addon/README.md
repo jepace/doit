@@ -32,8 +32,9 @@ listing, no Google review.
    - open `Code.gs` and replace its contents with [`Code.gs`](Code.gs).
 
    If your doit isn't at `https://doit.pacehouse.com`, change `DOIT_URL` at
-   the top of `Code.gs` **and** the `urlFetchWhitelist` / `openLink` entries in
-   `appsscript.json`. Save (⌘/Ctrl+S).
+   the top of `Code.gs` **and** the `urlFetchWhitelist`, `openLink` and
+   `logoUrl` entries in `appsscript.json`. (The icon is served by doit itself,
+   `/static/addon-icon.png`, so update the server first.) Save (⌘/Ctrl+S).
 
 5. **Install it.** **Deploy → Test deployments → Application(s): Gmail →
    Install**, then **Done**.

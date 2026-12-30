@@ -13,7 +13,7 @@
   "addOns": {
     "common": {
       "name": "DoIt",
-      "logoUrl": "https://www.gstatic.com/images/icons/material/system/1x/task_alt_black_48dp.png",
+      "logoUrl": "https://doit.pacehouse.com/static/addon-icon.png",
       "homepageTrigger": {
         "runFunction": "onHomepage",
         "enabled": true
