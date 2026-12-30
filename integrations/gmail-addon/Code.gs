@@ -48,7 +48,7 @@ function buildHomeCard(e) {
   }
   var tasks, more = false;
   try {
-    var res = api('get', '/api/v1/tasks?status=open&due_before=' + today + '&limit=50');
+    var res = cachedList(today);
     tasks = res.tasks;
     more = res.truncated;   // the API caps the list; say "50+" rather than a wrong count
   } catch (err) {
@@ -312,7 +312,31 @@ function onForgetToken(e) {
 
 // ── Helpers ─────────────────────────────────────────────────
 
+// Gmail redraws the panel every time you open an email or go back to the
+// inbox, so keep the list in the per-user cache for a couple of minutes
+// instead of asking DoIt each time. Any change made from the panel clears it
+// (see api()), so the panel never shows its own edits stale; edits made in
+// the web app appear within LIST_CACHE_SECONDS.
+var LIST_CACHE_SECONDS = 120;
+function cachedList(today) {
+  var cache = CacheService.getUserCache(), key = 'list:' + today;
+  var hit = cache.get(key);
+  if (hit) { try { return JSON.parse(hit); } catch (x) { /* fall through */ } }
+  var res = api('get', '/api/v1/tasks?status=open&due_before=' + today + '&limit=50');
+  var slim = { truncated: res.truncated, tasks: (res.tasks || []).map(function (t) {
+    return { id: t.id, description: t.description, due: t.due, context: t.context,
+             who: t.who, priority: t.priority };
+  }) };
+  var json = JSON.stringify(slim);
+  if (json.length < 90000) cache.put(key, json, LIST_CACHE_SECONDS);   // cache values max ~100 KB
+  return slim;
+}
+function clearListCache() {
+  CacheService.getUserCache().remove('list:' + todayIso());
+}
+
 function api(method, path, body) {
+  if (method !== 'get') clearListCache();   // any change → next redraw fetches fresh
   var opts = {
     method: method,
     muteHttpExceptions: true,

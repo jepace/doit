@@ -58,6 +58,9 @@ listing, no Google review.
   task** button at the top: it opens a form pre-filled with the subject — edit
   it, pick a due date, **Add task**. The task's note links back to the email.
 - ⋮ menu in the panel: **Open DoIt** or **DoIt settings** (reconnect / disconnect).
+- Gmail redraws the panel whenever you open an email or go back to the inbox;
+  the list is cached for 2 minutes so those redraws are quick. Changes you make
+  in the panel show immediately; changes made in the web app show within 2 minutes.
 - The panel is always light: Google draws add-on panels itself and doesn't let
   them follow Gmail's dark theme.
 
