@@ -124,3 +124,10 @@ Shortcuts header can carry an invisible line break, which nginx rejects with a
 bare `400 Bad Request` before the request reaches doit. Name the shortcut
 something distinctive ("Add to doit") — Siri treats common phrases like "Do it"
 as a web search. The Settings page shows the full step-by-step setup.
+
+## Gmail side panel
+
+`integrations/gmail-addon/` is a private Google Workspace add-on (Apps Script)
+that shows today's tasks in Gmail's side panel, adds tasks, and turns the open
+email into a task (subject + sender + link; never the body). It uses this REST
+API with a read+write agent token. Setup: `integrations/gmail-addon/README.md`.
