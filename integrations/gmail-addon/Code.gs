@@ -24,7 +24,9 @@ function onHomepage(e) {
 
 function onGmailMessage(e) {
   if (!hasToken()) return buildSettingsCard();
-  return [buildEmailCard(e), buildHomeCard()];
+  // One card: the usual list, plus a button to turn this email into a task.
+  // (Returning several cards makes Gmail show a bare list of card titles.)
+  return buildHomeCard(e);
 }
 
 function onSettings(e) {
@@ -34,10 +36,16 @@ function onSettings(e) {
 
 // ── Cards ───────────────────────────────────────────────────
 
-function buildHomeCard() {
+function buildHomeCard(e) {
   var today = todayIso();
   var card = CardService.newCardBuilder()
     .setHeader(CardService.newCardHeader().setTitle('Due today & overdue'));
+  if (e && e.gmail && e.gmail.messageId) {     // an email is open
+    card.addSection(CardService.newCardSection().addWidget(
+      CardService.newTextButton().setText('＋ Make this email a task')
+        .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
+        .setOnClickAction(CardService.newAction().setFunctionName('onEmailTask'))));
+  }
   var tasks, more = false;
   try {
     var res = api('get', '/api/v1/tasks?status=open&due_before=' + today + '&limit=50');
@@ -217,10 +225,15 @@ function onComplete(e) {
   try {
     var r = api('post', '/api/v1/tasks/' + encodeURIComponent(p.id) + '/complete', {});
     var msg = 'Done: ' + p.desc + (r.next_occurrence ? ' (next: ' + r.next_occurrence.due + ')' : '');
-    return refresh(msg);
+    return refresh(msg, e);
   } catch (err) {
     return notify('Could not complete: ' + err.message);
   }
+}
+
+function onEmailTask(e) {
+  return CardService.newActionResponseBuilder()
+    .setNavigation(CardService.newNavigation().pushCard(buildEmailCard(e))).build();
 }
 
 function onNewTask(e) {
@@ -242,14 +255,14 @@ function onSnooze(e) {
   var p = e.parameters, due = dueFor(p.to);
   try {
     api('patch', '/api/v1/tasks/' + encodeURIComponent(p.id), { due: due });
-    return refresh('Snoozed: ' + p.desc + ' → ' + due);
+    return refresh('Snoozed: ' + p.desc + ' → ' + due, e);
   } catch (err) {
     return notify('Could not snooze: ' + err.message);
   }
 }
 
 function onQuickAdd(e) {
-  return addTask(input(e, 'description'), input(e, 'due'), '');
+  return addTask(input(e, 'description'), input(e, 'due'), '', e);
 }
 
 function onAddFromEmail(e) {
@@ -259,10 +272,10 @@ function onAddFromEmail(e) {
     info.subject ? 'Subject: ' + info.subject : '',
     info.link ? '[Open the email in Gmail](' + info.link + ')' : ''
   ].filter(String).join('\n');
-  return addTask(input(e, 'description'), input(e, 'due'), note);
+  return addTask(input(e, 'description'), input(e, 'due'), note, e);
 }
 
-function addTask(desc, due, notes) {
+function addTask(desc, due, notes, e) {
   desc = cleanDescription(desc);
   if (!desc) return notify('Type a task first.');
   var body = { description: desc };
@@ -271,7 +284,7 @@ function addTask(desc, due, notes) {
   if (notes) body.notes = notes;
   try {
     api('post', '/api/v1/tasks', body);
-    return refresh('Added: ' + desc);
+    return refresh('Added: ' + desc, e);
   } catch (err) {
     return notify('Could not add: ' + err.message);
   }
@@ -287,7 +300,7 @@ function onSaveToken(e) {
     PropertiesService.getUserProperties().deleteProperty('DOIT_TOKEN');
     return notify('DoIt rejected that token: ' + err.message);
   }
-  return refresh('Connected to DoIt ✓');
+  return refresh('Connected to DoIt ✓', e);
 }
 
 function onForgetToken(e) {
@@ -370,8 +383,8 @@ function notify(msg) {
     .setNotification(CardService.newNotification().setText(msg)).build();
 }
 
-function refresh(msg) {
+function refresh(msg, e) {
   return CardService.newActionResponseBuilder()
-    .setNavigation(CardService.newNavigation().popToRoot().updateCard(buildHomeCard()))
+    .setNavigation(CardService.newNavigation().popToRoot().updateCard(buildHomeCard(e)))
     .setNotification(CardService.newNotification().setText(msg)).build();
 }

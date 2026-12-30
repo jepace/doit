@@ -54,9 +54,9 @@ listing, no Google review.
 
 - Open the panel anywhere in Gmail for today's list; **＋ New task** is in the footer.
 - Tap a task for details; the back arrow returns to the list.
-- Open an email, then the panel: **Make this email a task** is pre-filled with
-  the subject — edit it, pick a due date, **Add task**. The task's note has a
-  link straight back to the email.
+- With an email open, the list stays put and gains a **＋ Make this email a
+  task** button at the top: it opens a form pre-filled with the subject — edit
+  it, pick a due date, **Add task**. The task's note links back to the email.
 - ⋮ menu in the panel: **Open DoIt** or **DoIt settings** (reconnect / disconnect).
 - The panel is always light: Google draws add-on panels itself and doesn't let
   them follow Gmail's dark theme.
