@@ -34,41 +34,127 @@ function onSettings(e) {
 
 // ── Cards ───────────────────────────────────────────────────
 
-function buildHomeCard(flash) {
+function buildHomeCard() {
   var today = todayIso();
   var card = CardService.newCardBuilder()
-    .setHeader(CardService.newCardHeader().setTitle('doit').setSubtitle('Due today & overdue'));
-
-  var list = CardService.newCardSection();
+    .setHeader(CardService.newCardHeader().setTitle('Due today & overdue'));
   var tasks;
   try {
-    tasks = api('get', '/api/v1/tasks?status=open&due_before=' + today + '&limit=40').tasks;
+    tasks = api('get', '/api/v1/tasks?status=open&due_before=' + today + '&limit=50').tasks;
   } catch (err) {
-    list.addWidget(CardService.newTextParagraph().setText('⚠️ ' + esc(err.message)));
+    card.addSection(CardService.newCardSection()
+      .addWidget(CardService.newTextParagraph().setText('⚠️ ' + esc(err.message))));
     tasks = null;
   }
-  if (tasks && !tasks.length) {
-    list.addWidget(CardService.newTextParagraph().setText('Nothing due today. 🎉'));
+  if (tasks) {
+    var overdue = tasks.filter(function (t) { return t.due && t.due < today; });
+    var dueToday = tasks.filter(function (t) { return t.due === today; });
+    if (!tasks.length) {
+      card.addSection(CardService.newCardSection()
+        .addWidget(CardService.newTextParagraph().setText('Nothing due today. 🎉')));
+    }
+    if (overdue.length) card.addSection(taskSection('Overdue (' + overdue.length + ')', overdue, today));
+    if (dueToday.length) card.addSection(taskSection('Today (' + dueToday.length + ')', dueToday, today));
   }
-  (tasks || []).forEach(function (t) {
-    var overdue = t.due && t.due < today;
-    var label = [overdue ? 'Overdue · ' + t.due : 'Today', t.context, t.who ? '@' + t.who : '']
-      .filter(String).join('  ·  ');
-    list.addWidget(CardService.newDecoratedText()
+  card.setFixedFooter(footer());
+  return card.build();
+}
+
+// Always-visible footer: New task (primary) + Open DoIt.
+function footer() {
+  return CardService.newFixedFooter()
+    .setPrimaryButton(CardService.newTextButton().setText('＋ New task')
+      .setOnClickAction(CardService.newAction().setFunctionName('onNewTask')))
+    .setSecondaryButton(CardService.newTextButton().setText('Open DoIt')
+      .setOpenLink(CardService.newOpenLink().setUrl(DOIT_URL + '/')));
+}
+
+function taskSection(title, tasks, today) {
+  var s = CardService.newCardSection().setHeader(title);
+  tasks.forEach(function (t) {
+    var bits = [];
+    if (t.due && t.due < today) bits.push(daysOverdue(t.due, today));
+    if (t.context) bits.push(t.context);
+    if (t.who) bits.push('@' + t.who);
+    if (t.priority === 'top' || t.priority === 'high') bits.push(t.priority === 'top' ? '‼ top' : '! high');
+    s.addWidget(CardService.newDecoratedText()
       .setText(esc(t.description))
-      .setBottomLabel(label)
+      .setBottomLabel(bits.join('  ·  '))
       .setWrapText(true)
-      .setButton(CardService.newTextButton()
-        .setText('✓')
-        .setOnClickAction(CardService.newAction()
-          .setFunctionName('onComplete')
+      .setOnClickAction(CardService.newAction().setFunctionName('onOpenTask').setParameters({ id: t.id }))
+      .setButton(CardService.newImageButton()
+        .setAltText('Mark done')
+        .setMaterialIcon(CardService.newMaterialIcon().setName('radio_button_unchecked'))
+        .setOnClickAction(CardService.newAction().setFunctionName('onComplete')
           .setParameters({ id: t.id, desc: t.description.slice(0, 80) }))));
   });
-  card.addSection(list);
-  card.addSection(addSection('Quick add', '', 'onQuickAdd'));
-  card.setFixedFooter(CardService.newFixedFooter().setPrimaryButton(
-    CardService.newTextButton().setText('Open doit').setOpenLink(CardService.newOpenLink().setUrl(DOIT_URL + '/'))));
+  return s;
+}
+
+function daysOverdue(due, today) {
+  var n = Math.round((Date.parse(today) - Date.parse(due)) / 86400000);
+  return n === 1 ? '1 day overdue' : n + ' days overdue';
+}
+
+// Detail view for one task (pushed on top; Gmail shows a back arrow).
+function buildTaskCard(t) {
+  var today = todayIso();
+  var card = CardService.newCardBuilder()
+    .setHeader(CardService.newCardHeader().setTitle('Task details'));
+  var s = CardService.newCardSection();
+  s.addWidget(CardService.newTextParagraph().setText('<b>' + esc(t.description) + '</b>'));
+  var due = t.due ? (t.due < today ? t.due + ' (' + daysOverdue(t.due, today) + ')' : t.due === today ? 'Today' : t.due) : 'No date';
+  s.addWidget(CardService.newDecoratedText().setTopLabel('Due').setText(esc(due)));
+  [['Context', t.context], ['Priority', t.priority], ['Repeats', t.recurrence],
+   ['Whose job', t.who ? '@' + t.who : ''], ['Status', t.status], ['Project', t.project]]
+    .forEach(function (kv) {
+      if (kv[1]) s.addWidget(CardService.newDecoratedText().setTopLabel(kv[0]).setText(esc(kv[1])));
+    });
+  card.addSection(s);
+  if (t.notes) {
+    card.addSection(CardService.newCardSection().setHeader('Notes')
+      .addWidget(CardService.newTextParagraph().setText(notesHtml(t.notes))));
+  }
+  var p = { id: t.id, desc: t.description.slice(0, 80) };
+  card.addSection(CardService.newCardSection()
+    .addWidget(CardService.newButtonSet()
+      .addButton(CardService.newTextButton().setText('✓ Complete')
+        .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
+        .setOnClickAction(CardService.newAction().setFunctionName('onComplete').setParameters(p)))
+      .addButton(CardService.newTextButton().setText('Tomorrow')
+        .setOnClickAction(CardService.newAction().setFunctionName('onSnooze')
+          .setParameters({ id: t.id, desc: p.desc, to: 'tomorrow' })))
+      .addButton(CardService.newTextButton().setText('Next week')
+        .setOnClickAction(CardService.newAction().setFunctionName('onSnooze')
+          .setParameters({ id: t.id, desc: p.desc, to: 'nextweek' })))));
+  card.setFixedFooter(CardService.newFixedFooter()
+    .setPrimaryButton(CardService.newTextButton().setText('Open DoIt')
+      .setOpenLink(CardService.newOpenLink().setUrl(DOIT_URL + '/'))));
   return card.build();
+}
+
+// Notes for a card: escaped text, links kept clickable, checklists as ☐/☑.
+function notesHtml(notes) {
+  return notes.split('\n').map(function (line) {
+    var l = esc(line)
+      .replace(/^(\s*)[-*+]\s+\[[xX]\]\s+/, '$1☑ ')
+      .replace(/^(\s*)[-*+]\s+\[ \]\s+/, '$1☐ ')
+      .replace(/^(\s*)[-*+]\s+/, '$1• ')
+      .replace(/^#{1,6}\s+(.*)$/, '<b>$1</b>')
+      .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2">$1</a>');
+    l = l.replace(/(^|[\s(])(https?:\/\/[^\s<]+)/g, function (m, pre, url) {
+      return pre + '<a href="' + url + '">' + (url.length > 50 ? url.slice(0, 47) + '…' : url) + '</a>';
+    });
+    return l;
+  }).join('<br>');
+}
+
+function buildNewTaskCard() {
+  return CardService.newCardBuilder()
+    .setHeader(CardService.newCardHeader().setTitle('New task'))
+    .addSection(addSection(null, '', 'onQuickAdd'))
+    .build();
 }
 
 function buildEmailCard(e) {
@@ -104,9 +190,9 @@ function addSection(title, prefill, handler) {
 function buildSettingsCard() {
   var s = CardService.newCardSection()
     .addWidget(CardService.newTextParagraph().setText(
-      'Connect your doit list. In doit, open <b>Settings → AI Agents</b>, create a token with ' +
+      'Connect your DoIt list. In DoIt, open <b>Settings → AI Agents</b>, create a token with ' +
       '<b>read</b> and <b>write</b> ticked, and paste it here. It is stored privately in your Google account.'))
-    .addWidget(CardService.newTextInput().setFieldName('token').setTitle('doit token (doit_…)'))
+    .addWidget(CardService.newTextInput().setFieldName('token').setTitle('DoIt token (doit_…)'))
     .addWidget(CardService.newTextButton().setText('Save')
       .setTextButtonStyle(CardService.TextButtonStyle.FILLED)
       .setOnClickAction(CardService.newAction().setFunctionName('onSaveToken')));
@@ -115,7 +201,7 @@ function buildSettingsCard() {
       .setOnClickAction(CardService.newAction().setFunctionName('onForgetToken')));
   }
   return CardService.newCardBuilder()
-    .setHeader(CardService.newCardHeader().setTitle('doit settings'))
+    .setHeader(CardService.newCardHeader().setTitle('DoIt settings'))
     .addSection(s).build();
 }
 
@@ -129,6 +215,31 @@ function onComplete(e) {
     return refresh(msg);
   } catch (err) {
     return notify('Could not complete: ' + err.message);
+  }
+}
+
+function onNewTask(e) {
+  return CardService.newActionResponseBuilder()
+    .setNavigation(CardService.newNavigation().pushCard(buildNewTaskCard())).build();
+}
+
+function onOpenTask(e) {
+  try {
+    var t = api('get', '/api/v1/tasks/' + encodeURIComponent(e.parameters.id));
+    return CardService.newActionResponseBuilder()
+      .setNavigation(CardService.newNavigation().pushCard(buildTaskCard(t))).build();
+  } catch (err) {
+    return notify('Could not open: ' + err.message);
+  }
+}
+
+function onSnooze(e) {
+  var p = e.parameters, due = dueFor(p.to);
+  try {
+    api('patch', '/api/v1/tasks/' + encodeURIComponent(p.id), { due: due });
+    return refresh('Snoozed: ' + p.desc + ' → ' + due);
+  } catch (err) {
+    return notify('Could not snooze: ' + err.message);
   }
 }
 
@@ -163,15 +274,15 @@ function addTask(desc, due, notes) {
 
 function onSaveToken(e) {
   var tok = (input(e, 'token') || '').replace(/\s+/g, '');   // strip pasted spaces / line breaks
-  if (!/^doit_/.test(tok)) return notify('That doesn’t look like a doit token (it starts with doit_).');
+  if (!/^doit_/.test(tok)) return notify('That doesn’t look like a DoIt token (it starts with doit_).');
   PropertiesService.getUserProperties().setProperty('DOIT_TOKEN', tok);
   try {
     api('get', '/api/v1/me');
   } catch (err) {
     PropertiesService.getUserProperties().deleteProperty('DOIT_TOKEN');
-    return notify('doit rejected that token: ' + err.message);
+    return notify('DoIt rejected that token: ' + err.message);
   }
-  return refresh('Connected to doit ✓');
+  return refresh('Connected to DoIt ✓');
 }
 
 function onForgetToken(e) {
@@ -195,7 +306,7 @@ function api(method, path, body) {
   try { data = JSON.parse(res.getContentText() || '{}'); } catch (x) { /* non-JSON (e.g. proxy page) */ }
   if (code >= 400) {
     var m = (data.error && data.error.message) || ('HTTP ' + code);
-    if (code === 401) m = 'token not accepted — reconnect in “doit settings” (⋮ menu).';
+    if (code === 401) m = 'token not accepted — reconnect in “DoIt settings” (⋮ menu).';
     throw new Error(m);
   }
   return data;
@@ -256,6 +367,6 @@ function notify(msg) {
 
 function refresh(msg) {
   return CardService.newActionResponseBuilder()
-    .setNavigation(CardService.newNavigation().updateCard(buildHomeCard()))
+    .setNavigation(CardService.newNavigation().popToRoot().updateCard(buildHomeCard()))
     .setNotification(CardService.newNotification().setText(msg)).build();
 }

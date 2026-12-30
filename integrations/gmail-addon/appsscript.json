@@ -12,15 +12,15 @@
   ],
   "addOns": {
     "common": {
-      "name": "doit",
+      "name": "DoIt",
       "logoUrl": "https://www.gstatic.com/images/icons/material/system/1x/task_alt_black_48dp.png",
       "homepageTrigger": {
         "runFunction": "onHomepage",
         "enabled": true
       },
       "universalActions": [
-        { "label": "Open doit", "openLink": "https://doit.pacehouse.com/" },
-        { "label": "doit settings", "runFunction": "onSettings" }
+        { "label": "Open DoIt", "openLink": "https://doit.pacehouse.com/" },
+        { "label": "DoIt settings", "runFunction": "onSettings" }
       ]
     },
     "gmail": {

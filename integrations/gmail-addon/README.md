@@ -1,10 +1,12 @@
-# doit in Gmail's side panel
+# DoIt in Gmail's side panel
 
 A private Google Workspace add-on (Apps Script) that puts doit in Gmail's
 right-hand side panel:
 
-- **Due today & overdue** — tap ✓ to complete a task (recurring tasks get their next date).
-- **Quick add** — a task with Today / Tomorrow / Next week / No date.
+- **Overdue** and **Today** lists — tap ○ to complete a task (recurring tasks get
+  their next date); tap a task for its details, notes (with links), and
+  Complete / snooze to Tomorrow / Next week.
+- **＋ New task** — always in the footer; due Today / Tomorrow / Next week / No date.
 - **Make this email a task** — while reading an email: the subject becomes the
   task, and the note gets the sender and a link back to the email. Only the
   subject and sender are read; the email body is never read or sent anywhere.
@@ -49,11 +51,14 @@ listing, no Google review.
 
 ## Using it
 
-- Open the panel anywhere in Gmail for today's list and quick add.
+- Open the panel anywhere in Gmail for today's list; **＋ New task** is in the footer.
+- Tap a task for details; the back arrow returns to the list.
 - Open an email, then the panel: **Make this email a task** is pre-filled with
   the subject — edit it, pick a due date, **Add task**. The task's note has a
   link straight back to the email.
-- ⋮ menu in the panel: **Open doit** or **doit settings** (reconnect / disconnect).
+- ⋮ menu in the panel: **Open DoIt** or **DoIt settings** (reconnect / disconnect).
+- The panel is always light: Google draws add-on panels itself and doesn't let
+  them follow Gmail's dark theme.
 
 ## Updating
 
@@ -63,7 +68,7 @@ The test deployment always runs the latest saved code — no redeploying.
 ## Troubleshooting
 
 - **"token not accepted"** → the token was revoked or mistyped. In doit make a
-  new one, then ⋮ → **doit settings** → paste → Save.
+  new one, then ⋮ → **DoIt settings** → paste → Save.
 - **"Exception: … not allowed … urlFetchWhitelist"** → `DOIT_URL` and the
   `urlFetchWhitelist` entry in `appsscript.json` must match (keep the trailing `/`
   in the whitelist).
